@@ -2,8 +2,10 @@ from datetime import datetime
 
 from infrastructure.spotify.client import SpotifyClient
 from infrastructure.spotify.config import CONFIG
-from libs.spotify.data_model.playlist import Playlist
-from libs.spotify.data_model.track import Track
+from infrastructure.spotify.models import (
+    SpotifyPlaylist as Playlist,
+    SpotifyTrack as Track,
+)
 
 
 def _mark_combined_playlist_name(combined_playlist_name: str) -> str:
