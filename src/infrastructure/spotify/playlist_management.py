@@ -25,7 +25,7 @@ def _to_domain_playlist(sp: SpotifyPlaylist) -> Playlist:
     return Playlist(
         id=sp.id,
         name=sp.name,
-        external_url=sp.href,
+        external_url=sp.external_url,
         n_tracks=sp.n_tracks,
         owner_id=sp.owner_id,
         generated_by_tastebud=sp.generated_by_tastebud or False,

@@ -18,7 +18,7 @@ class PodiuminfoEventSource(EventSource):
         genre: str | None = None,
     ) -> list[Event]:
         start_date = start_date or datetime.date.today()
-        genre_enum = PodiuminfoInputGenre[genre.upper()] if genre else None
+        genre_enum = PodiuminfoInputGenre.from_display_string(genre) if genre else None
         query_params = PodiuminfoQueryParams(
             Date_Year=start_date.year,
             Date_Month=start_date.month,

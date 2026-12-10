@@ -30,7 +30,7 @@ class BlendEngine:
     def create_blend(self, user_ids: list[str], config: BlendConfig) -> list[ScoredTrack]:
         profiles = [
             adapter.get_taste_profile(user_id, config.time_weights)
-            for adapter, user_id in zip(self._adapters, user_ids, strict=False)
+            for adapter, user_id in zip(self._adapters, user_ids, strict=True)
         ]
 
         merged = self._merge_profiles(profiles)

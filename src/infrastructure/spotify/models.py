@@ -8,6 +8,7 @@ from infrastructure.spotify.config import CONFIG
 class SpotifyPlaylist(BaseModel):
     name: str
     href: str
+    external_url: str
     id: str
     description: str
     tracks_url: str
@@ -21,6 +22,7 @@ class SpotifyPlaylist(BaseModel):
         return cls(
             name=spotify_playlist_dict["name"],
             href=spotify_playlist_dict["href"],
+            external_url=spotify_playlist_dict["external_urls"]["spotify"],
             id=spotify_playlist_dict["id"],
             description=spotify_playlist_dict["description"],
             tracks_url=spotify_playlist_dict["tracks"]["href"],

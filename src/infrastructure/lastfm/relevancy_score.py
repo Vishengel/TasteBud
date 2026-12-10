@@ -38,19 +38,37 @@ class LastFMRelevancyScore(RelevancyScore):
         self.lastfm_client = lastfm_client or LastFMClient.from_config()
         self.active = False
         self.period = LastFMPeriodOption.TWELVE_MONTHS
-        self.username = None
+        self.username: str | None = None
         self.top_artists: list[Artist] = []
         self.top_artists_map: dict[str, Artist] = {}
-        self.artists_loaded = False
+        self._loaded_for: tuple[str, LastFMPeriodOption] | None = None
+        self._loading_for: tuple[str, LastFMPeriodOption] | None = None
         self._load_top_artists_task: asyncio.Task | None = None
 
+    @property
+    def artists_loaded(self) -> bool:
+        return self.username is not None and self._loaded_for == (self.username, self.period)
+
+    def set_period(self, period: LastFMPeriodOption) -> None:
+        self.period = period
+        self.prepare_top_artists()
+
     def prepare_top_artists(self):
-        if self.active:
-            if not self.artists_loaded and (self._load_top_artists_task is None or self._load_top_artists_task.done()):
-                self._load_top_artists_task = asyncio.create_task(self._load_lastfm_top_artists())
-        else:
-            if self._load_top_artists_task and not self._load_top_artists_task.done():
-                self._load_top_artists_task.cancel()
+        if not self.active or not self.username:
+            self._cancel_loading_if_running()
+            return
+
+        target = (self.username, self.period)
+        if self._loaded_for == target or (self.loading_top_artists and self._loading_for == target):
+            return
+
+        self._cancel_loading_if_running()
+        self._loading_for = target
+        self._load_top_artists_task = asyncio.create_task(self._load_lastfm_top_artists(*target))
+
+    def _cancel_loading_if_running(self) -> None:
+        if self.loading_top_artists and self._load_top_artists_task is not None:
+            self._load_top_artists_task.cancel()
 
     def get_score(self, event: Event) -> float:
         if not self.username:
@@ -62,7 +80,7 @@ class LastFMRelevancyScore(RelevancyScore):
             return 0.0
 
         for artist in event.artists:
-            lastfm_artist = self.top_artists_map.get(artist.name, None)
+            lastfm_artist = self.top_artists_map.get(artist.name.casefold(), None)
             artist.playcount = lastfm_artist.playcount if lastfm_artist else 0
 
         top_artist_playcount = self.top_artist_playcount
@@ -87,17 +105,19 @@ class LastFMRelevancyScore(RelevancyScore):
     def loading_top_artists(self) -> bool:
         return self._load_top_artists_task is not None and not self._load_top_artists_task.done()
 
-    async def _load_lastfm_top_artists(self):
-        self.artists_loaded = False
+    async def _load_lastfm_top_artists(self, username: str, period: LastFMPeriodOption):
         try:
-            logger.info("Loading top artists for user %s in period %s...", self.username, self.period)
-            self.top_artists = await asyncio.to_thread(
+            logger.info("Loading top artists for user %s in period %s...", username, period)
+            top_artists = await asyncio.to_thread(
                 self.lastfm_client.get_top_artists_for_user,
-                username=self.username,
-                period=self.to_api_period(self.period),
+                username=username,
+                period=self.to_api_period(period),
             )
-            self.top_artists_map = {artist.name: artist for artist in self.top_artists}
-            self.artists_loaded = True
-            logger.info("Finished loading top artists for user %s in period %s", self.username, self.period)
         except CancelledError:
-            self.artists_loaded = False
+            logger.info("Cancelled loading top artists for user %s in period %s", username, period)
+            raise
+
+        self.top_artists = top_artists
+        self.top_artists_map = {artist.name.casefold(): artist for artist in top_artists}
+        self._loaded_for = (username, period)
+        logger.info("Finished loading top artists for user %s in period %s", username, period)
