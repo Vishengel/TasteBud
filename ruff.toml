@@ -1,6 +1,8 @@
 # Match project’s Python and line length preferences
 target-version = "py312"
 line-length = 120
+# First-party packages live under src/, tests import them the same way
+src = ["src", "tests", "."]
 
 # Auto-fix what’s safe by default, and allow pyupgrade-style modernizations
 fix = true
@@ -56,7 +58,6 @@ convention = "pep257"
 [lint.isort]
 combine-as-imports = true
 force-wrap-aliases = true
-known-first-party = ["tastebud"]
 
 [lint.pyupgrade]
 keep-runtime-typing = true

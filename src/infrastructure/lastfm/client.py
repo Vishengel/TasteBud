@@ -55,7 +55,7 @@ class LastFMClient:
     def get_similar_artists(self, artist_name: str, limit: int | None = 10) -> list[str]:
         cache_key = f"{artist_name}{limit}" if limit is not None else artist_name
         cached_response = self.artist_cache.get(cache_key)
-        if cached_response is not None:
+        if isinstance(cached_response, list):
             return cached_response
 
         artist = self.network.get_artist(artist_name)
@@ -83,7 +83,7 @@ class LastFMClient:
             # we retrieve the user library and get the artists from there. This might take a while.
             library = user.get_library()
             items = library.get_artists(limit=limit)
-            return [Artist(name=item.item.name, playcount=item.playcount) for item in items]
+            return [Artist(name=name, playcount=item.playcount) for item in items if (name := item.item.name)]
 
         if limit is None:
             limit = 1000

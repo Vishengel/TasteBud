@@ -8,6 +8,7 @@ from tqdm import tqdm
 
 from common.util.data_util import chunk_generator
 from infrastructure.spotify.config import CONFIG
+from infrastructure.spotify.exceptions import EmptySpotifyResponseError
 
 logger = logging.getLogger(__name__)
 
@@ -76,7 +77,10 @@ class SpotifyHistoryBuilder:
             if not tracks_to_fetch:
                 continue
 
-            tracks_data = self.sp_client.tracks(tracks_to_fetch)["tracks"]
+            tracks_response = self.sp_client.tracks(tracks_to_fetch)
+            if tracks_response is None:
+                raise EmptySpotifyResponseError(f"Spotify returned no tracks for {tracks_to_fetch}")
+            tracks_data = tracks_response["tracks"]
 
             for track in tracks_data:
                 try:
@@ -109,7 +113,10 @@ class SpotifyHistoryBuilder:
             if not artist_ids_to_fetch:
                 continue
 
-            results = self.sp_client.artists(artist_ids_to_fetch)["artists"]
+            artists_response = self.sp_client.artists(artist_ids_to_fetch)
+            if artists_response is None:
+                raise EmptySpotifyResponseError(f"Spotify returned no artists for {artist_ids_to_fetch}")
+            results = artists_response["artists"]
             for artist in results:
                 meta = {"artist": artist["name"], "artist_uri": artist["uri"], "genres": artist["genres"]}
                 cache_key = f"genres|{artist['uri']}"

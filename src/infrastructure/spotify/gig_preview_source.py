@@ -3,7 +3,7 @@ from typing import ClassVar
 
 from domain.playlists.models import Playlist
 from infrastructure.spotify.client import SpotifyClient
-from infrastructure.spotify.config import CONFIG
+from infrastructure.spotify.config import TASTEBUD_PLAYLIST_WATERMARK
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +26,7 @@ class SpotifyGigPreviewSource:
 
     def create_playlist(self, name: str, track_uris: list[str], description: str) -> Playlist:
         # The watermark lets the playlist manager list this playlist under the ones TasteBud made
-        full_description = f"{description} {CONFIG.tastebud_playlist_watermark}"
+        full_description = f"{description} {TASTEBUD_PLAYLIST_WATERMARK}"
         playlist_dict = self._client.create_private_playlist_with_tracks(
             user_id=self.user_id, name=name, track_uris=track_uris, description=full_description
         )

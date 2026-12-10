@@ -1,6 +1,6 @@
 import pytest
 
-from infrastructure.spotify.config import CONFIG
+from infrastructure.spotify.config import TASTEBUD_PLAYLIST_WATERMARK
 from infrastructure.spotify.models import SpotifyPlaylist, SpotifyTrack
 
 
@@ -27,7 +27,7 @@ def test_playlist_from_dict_reads_nested_fields():
 
 
 def test_playlist_with_watermark_is_marked_as_generated_by_tastebud():
-    description = f"A + B. {CONFIG.tastebud_playlist_watermark}"
+    description = f"A + B. {TASTEBUD_PLAYLIST_WATERMARK}"
 
     playlist = SpotifyPlaylist.from_spotify_playlist_dict(_make_playlist_dict(description))
 
