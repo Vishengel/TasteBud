@@ -11,6 +11,7 @@ from application.event_scanner.event_sources.event_source_factory import event_s
 from application.event_scanner.gig_preview import MAX_PREVIEW_ARTISTS, GigPreview, create_gig_preview
 from application.event_scanner.preview_source_factory import make_preview_track_source
 from application.event_scanner.relevancy.relevancy_score_registry import RelevancyScoreRegistry
+from domain.events.calendar import build_ics_calendar
 from domain.events.models import Event
 from domain.exceptions import AccountNotConnectedError
 from infrastructure.lastfm.relevancy_score import LastFMPeriodOption
@@ -51,8 +52,12 @@ DISTANCE_CELL_SLOT = """
 <q-td :props="props">{{ props.value === null ? '' : props.value + ' km' }}</q-td>
 """
 URL_CELL_SLOT = """
-<q-td :props="props">
-    <a v-if="props.value" :href="props.value" target="_blank" rel="noopener" class="tb-link">Details</a>
+<q-td :props="props" style="white-space: nowrap;">
+    <q-btn flat dense round size="sm" icon="event" class="tb-btn-quiet" aria-label="Add to calendar"
+        @click="() => $parent.$emit('add_to_calendar', props.row.id)">
+        <q-tooltip>Add to calendar</q-tooltip>
+    </q-btn>
+    <a v-if="props.value" :href="props.value" target="_blank" rel="noopener" class="tb-link q-ml-sm">Details</a>
 </q-td>
 """
 NO_DATA_SLOT = """
@@ -155,6 +160,12 @@ class EventScannerPage(NiceGUIPage):
                 self.table = ui.table(columns=EVENT_COLUMNS, rows=[], row_key="id", pagination=25).classes("tb-table")
                 self.table.bind_filter_from(self.filter_input, "value")
                 self._install_table_slots()
+                self.table.on("add_to_calendar", lambda e: self._download_calendar([self._events[e.args]]))
+                ui.button(
+                    "Download these shows as a calendar",
+                    icon="event",
+                    on_click=lambda: self._download_calendar(self._get_events_in_display_order()),
+                ).props("flat dense").classes("tb-btn-quiet self-end")
                 self._create_preview_panel()
 
     def _create_preview_panel(self) -> None:
@@ -223,6 +234,10 @@ class EventScannerPage(NiceGUIPage):
             ).classes("tb-link")
             if preview.missing_artist_names:
                 ui.label(f"Not found on Spotify: {', '.join(preview.missing_artist_names)}").classes("tb-hint")
+
+    def _download_calendar(self, events: list[Event]) -> None:
+        file_name = "tastebud-show.ics" if len(events) == 1 else "tastebud-shows.ics"
+        ui.download(build_ics_calendar(events).encode(), filename=file_name, media_type="text/calendar")
 
     def _get_events_in_display_order(self) -> list[Event]:
         if self.relevancy_score_registry.lastfm_score.active:
