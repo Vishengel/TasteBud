@@ -45,7 +45,8 @@ class PlaylistsPage(NiceGUIPage):
     async def load_playlists(self) -> list[Playlist]:
         assert self.user_id
         try:
-            self._playlist_manager = make_playlist_manager(self.user_id)
+            # Building the manager already fetches playlists from Spotify, so both calls run in a thread
+            self._playlist_manager = await run.io_bound(make_playlist_manager, self.user_id)
         except AccountNotConnectedError:
             ui.notify(
                 f'"{self.user_id}" has not connected Spotify yet. Connect via the Connect tab first.',
@@ -53,7 +54,7 @@ class PlaylistsPage(NiceGUIPage):
                 timeout=5000,
             )
             return []
-        return self._playlist_manager.get_all_playlists_for_user_id(self.user_id)
+        return await run.io_bound(self._playlist_manager.get_all_playlists_for_user_id, self.user_id)
 
     async def update_playlists(self, e: GenericEventArguments):
         self.user_id = e.sender.value
@@ -144,9 +145,11 @@ class PlaylistsPage(NiceGUIPage):
                 with ui.column().classes("gap-2").style("flex: 2 1 28rem; min-width: 0;"):
                     ui.label("Their playlists").classes("tb-section-label")
                     self.main_table = PlaylistTable([], self.on_select_changed)
-                    self.main_table.table.classes("tb-table w-full").style("max-height: 65vh;")
+                    self.main_table.table.classes("tb-table w-full").style("max-height: 65vh; overflow-y: auto;")
 
                 with ui.column().classes("gap-2").style("flex: 1 1 18rem; min-width: 0;"):
                     ui.label("Made by TasteBud").classes("tb-section-label")
                     self.combined_playlist_table = PlaylistTable([], self.on_select_changed)
-                    self.combined_playlist_table.table.classes("tb-table w-full").style("max-height: 65vh;")
+                    self.combined_playlist_table.table.classes("tb-table w-full").style(
+                        "max-height: 65vh; overflow-y: auto;"
+                    )
