@@ -254,15 +254,20 @@ class EventScannerPage(NiceGUIPage):
         self.loading_events = True
         try:
             events = await self._find_events()
+            # Distances need a geocoding call per new city, which would freeze every open page if run here
+            rows = await run.io_bound(self._build_rows, events)
         finally:
             self.loading_events = False
 
-        self._show_events(events)
+        self._show_events(events, rows)
 
-    def _show_events(self, events: list[Event]) -> None:
+    def _build_rows(self, events: list[Event]) -> list[dict]:
+        return [self._event_to_row(idx, event) for idx, event in enumerate(events)]
+
+    def _show_events(self, events: list[Event], rows: list[dict]) -> None:
         rank_by_hype = self.relevancy_score_registry.lastfm_score.active
         self._events = events
-        self._all_rows = [self._event_to_row(idx, event) for idx, event in enumerate(events)]
+        self._all_rows = rows
         self._apply_for_me_filter()
         self.table.columns = [column for column in EVENT_COLUMNS if rank_by_hype or column["name"] != "hype"]
         self.table.pagination = {
