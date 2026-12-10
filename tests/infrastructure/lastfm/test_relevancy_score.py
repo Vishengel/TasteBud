@@ -4,14 +4,15 @@ import pytest
 
 from domain.events.models import Artist, Event, Venue
 from infrastructure.lastfm.client import LastFMClient, Period
-from infrastructure.lastfm.relevancy_score import LastFMPeriodOption, LastFMRelevancyScore
+from infrastructure.lastfm.relevancy_score import LastFMPeriodOption, LastFMRelevancyScore, build_similar_artist_map
 
 
 class FakeLastFMClient(LastFMClient):
     """LastFM client that never connects and returns fixed top artists for every user and period."""
 
-    def __init__(self, top_artists: list[Artist]):
+    def __init__(self, top_artists: list[Artist], similar_artists: dict[str, list[str]] | None = None):
         self.top_artists = top_artists
+        self.similar_artists = similar_artists or {}
         self.requests: list[tuple[str | None, Period, int | None]] = []
 
     def get_top_artists_for_user(
@@ -19,6 +20,9 @@ class FakeLastFMClient(LastFMClient):
     ) -> list[Artist]:
         self.requests.append((username, period, limit))
         return self.top_artists
+
+    def get_similar_artists(self, artist_name: str, limit: int | None = 10) -> list[str]:
+        return self.similar_artists.get(artist_name, [])[:limit]
 
 
 def _make_event(artist_names: list[str]) -> Event:
@@ -34,7 +38,10 @@ async def _load_top_artists(scorer: LastFMRelevancyScore) -> None:
 @pytest.fixture
 def lastfm_client() -> FakeLastFMClient:
     """Boris has the highest playcount (200), so every score is a percentage of 200."""
-    return FakeLastFMClient([Artist(name="Boris", playcount=200), Artist(name="Sunn O)))", playcount=50)])
+    return FakeLastFMClient(
+        top_artists=[Artist(name="Boris", playcount=200), Artist(name="Sunn O)))", playcount=50)],
+        similar_artists={"Boris": ["Earth", "Sunn O)))"], "Sunn O)))": ["Earth", "Khanate"]},
+    )
 
 
 @pytest.fixture
@@ -89,3 +96,21 @@ def test_unchanged_username_and_period_do_not_reload(
     asyncio.run(_load_top_artists(loaded_scorer))
 
     assert len(lastfm_client.requests) == 1
+
+
+def test_similar_artist_map_skips_top_artists_and_keeps_play_order():
+    similar_artists = {"Boris": ["Earth", "Sunn O)))"], "Sunn O)))": ["earth", "Khanate"]}
+
+    actual = build_similar_artist_map(["Boris", "Sunn O)))"], lambda name: similar_artists.get(name, []))
+
+    assert actual == {"earth": ["Boris", "Sunn O)))"], "khanate": ["Sunn O)))"]}
+
+
+def test_event_by_similar_artist_names_the_top_artists_it_resembles(loaded_scorer: LastFMRelevancyScore):
+    actual = loaded_scorer.get_similar_top_artist_names(_make_event(["EARTH", "Khanate"]))
+
+    assert actual == ["Boris", "Sunn O)))"]
+
+
+def test_event_by_a_top_artist_is_not_also_a_discovery(loaded_scorer: LastFMRelevancyScore):
+    assert loaded_scorer.get_similar_top_artist_names(_make_event(["Sunn O)))"])) == []
