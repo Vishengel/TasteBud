@@ -21,12 +21,12 @@ async def create_blend(body: BlendRequest) -> BlendResponse:
     engine = BlendEngine(adapters)
 
     all_user_ids = [p.user_id for p in all_participants]
-    tracks = engine.create_blend(all_user_ids, body.config)
+    blend = engine.create_blend(all_user_ids, body.config)
     description = build_blend_description(all_user_ids, body.config)
     playlist = adapters[0].create_playlist(
         user_id=body.initiator.user_id,
         name=body.config.playlist_name,
-        track_uris=[t.uri for t in tracks],
+        track_uris=[track.uri for track in blend.tracks],
         description=description,
     )
     return BlendResponse(playlist=playlist)
