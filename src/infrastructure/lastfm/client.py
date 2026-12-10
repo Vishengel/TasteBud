@@ -1,5 +1,6 @@
 import logging
 from enum import Enum
+from functools import cached_property
 
 from diskcache import Cache
 from pydantic_settings import BaseSettings
@@ -36,8 +37,19 @@ class LastFMClient:
     artist_cache = Cache(CONFIG.cache_dir / "lastfm_similar_artists")
 
     def __init__(self, api_key: str, api_secret: str, username: str, password: str):
-        self.network = LastFMNetwork(
-            api_key=api_key, api_secret=api_secret, username=username, password_hash=md5(password)
+        self._api_key = api_key
+        self._api_secret = api_secret
+        self._username = username
+        self._password = password
+
+    @cached_property
+    def network(self) -> LastFMNetwork:
+        # Created on first use: connecting logs in to LastFM, which every page visit would otherwise pay for
+        return LastFMNetwork(
+            api_key=self._api_key,
+            api_secret=self._api_secret,
+            username=self._username,
+            password_hash=md5(self._password),
         )
 
     def get_similar_artists(self, artist_name: str, limit: int | None = 10) -> list[str]:

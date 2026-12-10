@@ -1,35 +1,23 @@
 from collections.abc import Callable
 from typing import ClassVar
 
-from spotipy import CacheFileHandler, Spotify, SpotifyOAuth
+from spotipy import Spotify
 
 from common.util.data_util import chunk_generator
-from infrastructure.spotify.config import CONFIG
+from domain.exceptions import AccountNotConnectedError
+from infrastructure.spotify.auth import has_cached_token, make_spotify_oauth
 from infrastructure.spotify.time_range import TimeRange
 
 
 class SpotifyClient(Spotify):
-    SCOPE: ClassVar[list[str]] = [
-        "user-library-read",
-        "user-library-modify",
-        "playlist-modify-public",
-        "playlist-modify-private",
-        "user-top-read",
-    ]
     GET_ITEM_LIMIT: ClassVar[int] = 50  # Spotify API allows up to 50 items per get request
     PUT_ITEM_LIMIT: ClassVar[int] = 100  # Spotify API allows up to 100 items per put request
 
     def __init__(self, user_id: str | None = None):
-        cache_filename = f"credentials_{user_id}" if user_id else "credentials"
-        super().__init__(
-            auth_manager=SpotifyOAuth(
-                client_id=CONFIG.spotipy_client_id,
-                client_secret=CONFIG.spotipy_client_secret.get_secret_value(),
-                redirect_uri=CONFIG.spotipy_redirect_uri,
-                scope=self.SCOPE,
-                cache_handler=CacheFileHandler(cache_path=CONFIG.cache_dir / cache_filename),
-            )
-        )
+        # A user without a token would make spotipy start an interactive browser login, which hangs a server
+        if user_id is not None and not has_cached_token(user_id):
+            raise AccountNotConnectedError(user_id)
+        super().__init__(auth_manager=make_spotify_oauth(user_id))
 
     @property
     def current_user_id(self) -> str:

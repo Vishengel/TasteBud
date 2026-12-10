@@ -1,27 +1,15 @@
-import logging.config
+import logging
 
 import uvicorn
 from fastapi import APIRouter, FastAPI
-from spotipy import SpotifyException
 
 from application.blend.adapter_factory import make_adapter
 from application.blend.blend_engine import BlendEngine, build_blend_description
+from interface.api.app_factory import create_app
 from interface.api.blend.models import BlendRequest, BlendResponse
-from interface.api.exception_handlers import spotify_exception_handler
-from interface.api.health_check import health_router
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
-
-
-def make_service():
-    app_service = FastAPI(title="Blend Service")
-    logger.info("Starting %s...", app_service.title)
-    app_service.include_router(router)
-    app_service.include_router(health_router)
-    app_service.add_exception_handler(SpotifyException, spotify_exception_handler)
-    logger.info("Startup done.")
-    return app_service
 
 
 @router.post("/api/v1/blend")
@@ -44,7 +32,7 @@ async def create_blend(body: BlendRequest) -> BlendResponse:
     return BlendResponse(playlist=playlist)
 
 
-app: FastAPI = make_service()
+app: FastAPI = create_app("Blend Service", [router])
 __all__ = ["app"]
 
 

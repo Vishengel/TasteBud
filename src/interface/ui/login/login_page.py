@@ -1,20 +1,7 @@
 from nicegui import ui
-from spotipy import CacheFileHandler, SpotifyOAuth
 
-from infrastructure.spotify.client import SpotifyClient
-from infrastructure.spotify.config import CONFIG
+from infrastructure.spotify.auth import make_spotify_oauth
 from interface.ui.layout import NiceGUIPage
-
-
-def _build_oauth(user_id: str) -> SpotifyOAuth:
-    return SpotifyOAuth(
-        client_id=CONFIG.spotipy_client_id,
-        client_secret=CONFIG.spotipy_client_secret.get_secret_value(),
-        redirect_uri=CONFIG.spotipy_redirect_uri,
-        scope=" ".join(SpotifyClient.SCOPE),
-        cache_handler=CacheFileHandler(cache_path=CONFIG.cache_dir / f"credentials_{user_id}"),
-        state=user_id,
-    )
 
 
 class LoginPage(NiceGUIPage):
@@ -27,8 +14,7 @@ class LoginPage(NiceGUIPage):
         if not user_id:
             ui.notify("Enter your Spotify user ID", type="negative")
             return
-        oauth = _build_oauth(user_id)
-        url = oauth.get_authorize_url()
+        url = make_spotify_oauth(user_id, state=user_id).get_authorize_url()
         ui.navigate.to(url)
 
     async def create_page(self):
@@ -42,6 +28,11 @@ class LoginPage(NiceGUIPage):
 
                 if self.error == "auth_failed":
                     ui.label("Authentication failed. Please try again.").style("color: #f87171;")
+                elif self.error == "wrong_account":
+                    ui.label(
+                        "The Spotify account you logged in with does not match the user ID you entered. "
+                        "Check your user ID under Spotify > Account and try again."
+                    ).style("color: #f87171;")
                 elif self.error == "cancelled":
                     ui.label("You cancelled the Spotify login.").style("color: var(--muted);")
 

@@ -1,26 +1,13 @@
 from datetime import datetime
 
 from nicegui import ui
+from spotipy import SpotifyException
 
 from application.blend.adapter_factory import make_adapter
-from application.blend.blend_engine import BlendEngine, build_blend_description
+from application.blend.blend_engine import BlendAdapter, BlendEngine, build_blend_description
 from domain.blend.models import BlendConfig, Platform
-from infrastructure.spotify.client import SpotifyClient
-from infrastructure.spotify.config import CONFIG
+from domain.exceptions import AccountNotConnectedError
 from interface.ui.layout import NiceGUIPage
-
-
-def _verify_cached_token(user_id: str) -> bool:
-    """Return True only if cache file exists and its token belongs to user_id."""
-    cache_path = CONFIG.cache_dir / f"credentials_{user_id}"
-    if not cache_path.exists():
-        return False
-    try:
-        client = SpotifyClient(user_id=user_id)
-        profile = client.current_user()
-        return profile["id"] == user_id
-    except Exception:
-        return False
 
 
 def _default_playlist_name(user_ids: list[str]) -> str:
@@ -50,13 +37,18 @@ class BlendPage(NiceGUIPage):
         target_size = int(self.target_size_slider.value)
         config = BlendConfig(playlist_name=playlist_name, target_size=target_size)
 
-        missing = [uid for uid in all_user_ids if not _verify_cached_token(uid)]
-        if missing:
-            ui.notify(f"Not connected: {', '.join(missing)} — ask them to visit /login first", type="negative")
+        adapters: list[BlendAdapter] = []
+        missing_user_ids: list[str] = []
+        for user_id in all_user_ids:
+            try:
+                adapters.append(make_adapter(user_id, Platform.SPOTIFY))
+            except AccountNotConnectedError:
+                missing_user_ids.append(user_id)
+        if missing_user_ids:
+            ui.notify(f"Not connected: {', '.join(missing_user_ids)}. Ask them to visit /login first", type="negative")
             return
 
         try:
-            adapters = [make_adapter(uid, Platform.SPOTIFY) for uid in all_user_ids]
             engine = BlendEngine(adapters)
             tracks = engine.create_blend(all_user_ids, config)
             description = build_blend_description(all_user_ids, config)
@@ -66,8 +58,8 @@ class BlendPage(NiceGUIPage):
                 track_uris=[t.uri for t in tracks],
                 description=description,
             )
-        except Exception as exc:
-            ui.notify(f"Blend failed: {exc}", type="negative")
+        except SpotifyException as exc:
+            ui.notify(f"Blend failed: {exc.msg}", type="negative")
             return
 
         result_card = self.result_card
