@@ -1,13 +1,46 @@
 from datetime import datetime
 
-from nicegui import ui
+from nicegui import run, ui
 from spotipy import SpotifyException
 
 from application.blend.adapter_factory import make_adapter
 from application.blend.blend_engine import BlendAdapter, BlendEngine, build_blend_description
-from domain.blend.models import BlendConfig, Platform
+from domain.blend.models import BlendConfig, BlendResult, Platform, ScoredTrack
 from domain.exceptions import AccountNotConnectedError
+from domain.playlists.models import Playlist
 from interface.ui.layout import NiceGUIPage
+
+
+def _create_blend_playlist(
+    adapters: list[BlendAdapter], user_ids: list[str], config: BlendConfig
+) -> tuple[BlendResult, Playlist]:
+    blend = BlendEngine(adapters).create_blend(user_ids, config)
+    playlist = adapters[0].create_playlist(
+        user_id=user_ids[0],
+        name=config.playlist_name,
+        track_uris=[track.uri for track in blend.tracks],
+        description=build_blend_description(user_ids, config),
+    )
+    return blend, playlist
+
+
+def _stat_chip(text: str) -> None:
+    ui.label(text).style(
+        "background: var(--accent-hover); color: var(--accent); border: 1px solid var(--border);"
+        "border-radius: 999px; padding: 2px 10px; font-size: 0.8rem;"
+    )
+
+
+def _track_row(position: int, track: ScoredTrack, is_shared: bool) -> None:
+    with ui.row().classes("w-full items-center gap-3 no-wrap"):
+        ui.label(str(position)).style("color: var(--muted); width: 1.5rem; text-align: right; font-size: 0.8rem;")
+        with ui.column().classes("gap-0").style("min-width: 0; flex: 1;"):
+            ui.label(track.name or track.uri).classes("ellipsis").style("color: var(--text);")
+            ui.label(", ".join(track.artist_names)).classes("ellipsis").style("color: var(--muted); font-size: 0.8rem;")
+        if is_shared:
+            ui.label("shared").style(
+                "color: var(--accent); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em;"
+            )
 
 
 def _default_playlist_name(user_ids: list[str]) -> str:
@@ -22,6 +55,7 @@ class BlendPage(NiceGUIPage):
         self.playlist_name_input: ui.input | None = None
         self.target_size_slider: ui.slider | None = None
         self.result_card: ui.card | None = None
+        self.blending: bool = False
 
     def _get_all_user_ids(self) -> list[str]:
         participants = [inp.value for inp in self.participant_inputs if inp.value.strip()]
@@ -48,29 +82,40 @@ class BlendPage(NiceGUIPage):
             ui.notify(f"Not connected: {', '.join(missing_user_ids)}. Ask them to visit /login first", type="negative")
             return
 
+        self.blending = True
         try:
-            engine = BlendEngine(adapters)
-            tracks = engine.create_blend(all_user_ids, config)
-            description = build_blend_description(all_user_ids, config)
-            playlist = adapters[0].create_playlist(
-                user_id=all_user_ids[0],
-                name=config.playlist_name,
-                track_uris=[t.uri for t in tracks],
-                description=description,
-            )
+            # Spotify calls block, so they run in a thread to keep the page responsive
+            blend, playlist = await run.io_bound(_create_blend_playlist, adapters, all_user_ids, config)
         except SpotifyException as exc:
             ui.notify(f"Blend failed: {exc.msg}", type="negative")
             return
+        finally:
+            self.blending = False
 
-        result_card = self.result_card
-        if result_card is None:
-            return
-        result_card.clear()
-        with result_card:
+        if self.result_card is not None:
+            self._show_result(blend, playlist)
+
+    def _show_result(self, blend: BlendResult, playlist: Playlist) -> None:
+        assert self.result_card is not None
+        self.result_card.clear()
+        n_tracks_per_contributor = blend.get_n_tracks_per_contributor()
+
+        with self.result_card:
             ui.label(playlist.name).style("color: var(--text); font-size: 1.1rem; font-weight: 600;")
-            ui.label(f"{playlist.n_tracks} tracks").style("color: var(--muted);")
             ui.link("Open on Spotify", playlist.external_url).style("color: var(--accent); text-decoration: underline;")
-        result_card.set_visibility(True)
+
+            with ui.row().classes("w-full gap-2 flex-wrap"):
+                _stat_chip(f"{len(blend.tracks)} tracks")
+                _stat_chip(f"{len(blend.shared_tracks)} shared")
+                for user_id, n_user_tracks in n_tracks_per_contributor.items():
+                    _stat_chip(f"{user_id}: {n_user_tracks}")
+                if blend.n_expansion_tracks:
+                    _stat_chip(f"{blend.n_expansion_tracks} from shared artists")
+
+            with ui.column().classes("w-full gap-1").style("max-height: 24rem; overflow-y: auto;"):
+                for position, track in enumerate(blend.tracks, start=1):
+                    _track_row(position, track, is_shared=len(track.contributor_ids) > 1)
+        self.result_card.set_visibility(True)
 
     async def create_page(self):
         with ui.column().classes("items-center w-full mt-10 gap-6"):
@@ -112,7 +157,13 @@ class BlendPage(NiceGUIPage):
                         "color: var(--muted); font-size: 0.8rem;"
                     )
 
-                ui.button("Generate Blend", on_click=self._run_blend).classes("tb-btn w-full mt-2")
+                with ui.row().classes("w-full items-center gap-2 no-wrap mt-2"):
+                    (
+                        ui.button("Generate Blend", on_click=self._run_blend)
+                        .classes("tb-btn w-full")
+                        .bind_enabled_from(self, "blending", backward=lambda blending: not blending)
+                    )
+                    ui.spinner("audio", size="sm").bind_visibility_from(self, "blending")
 
             self.result_card = ui.card().classes("tb-card w-full max-w-lg p-6 gap-2")
             self.result_card.set_visibility(False)
