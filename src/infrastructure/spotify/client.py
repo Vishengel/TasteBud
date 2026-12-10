@@ -42,6 +42,19 @@ class SpotifyClient(Spotify):
         result = self.artist_top_tracks(artist_id, country=country)
         return result["tracks"]
 
+    def create_private_playlist_with_tracks(
+        self, user_id: str, name: str, track_uris: list[str], description: str
+    ) -> dict:
+        playlist_dict = self.user_playlist_create(user=user_id, name=name, public=False, description=description)
+        if playlist_dict is None:
+            raise ValueError(f"Spotify returned no playlist after creating {name} for user {user_id}")
+        self.replace_tracks_in_playlist(playlist_dict["id"], track_uris)
+        return playlist_dict
+
+    def search_artists(self, artist_name: str, limit: int = 5) -> list[dict]:
+        result = self.search(q=f'artist:"{artist_name}"', type="artist", limit=limit)
+        return result["artists"]["items"] if result else []
+
     def _fetch_paginated_items(self, fetch_function: Callable, *args, **kwargs) -> list[dict]:
         items = []
         result = fetch_function(*args, **kwargs)

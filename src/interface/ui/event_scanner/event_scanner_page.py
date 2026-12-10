@@ -1,13 +1,18 @@
 import asyncio
 import datetime
 import logging
+from functools import partial
 
-from nicegui import ui
+from nicegui import run, ui
+from spotipy import SpotifyException
 
 from application.event_scanner.event_sources.event_source_base import EventSourceType
 from application.event_scanner.event_sources.event_source_factory import event_source_factory
+from application.event_scanner.gig_preview import MAX_PREVIEW_ARTISTS, GigPreview, create_gig_preview
+from application.event_scanner.preview_source_factory import make_preview_track_source
 from application.event_scanner.relevancy.relevancy_score_registry import RelevancyScoreRegistry
 from domain.events.models import Event
+from domain.exceptions import AccountNotConnectedError
 from infrastructure.lastfm.relevancy_score import LastFMPeriodOption
 from interface.ui.layout import NiceGUIPage, page_header
 
@@ -62,6 +67,10 @@ class EventScannerPage(NiceGUIPage):
     def __init__(self):
         self.start_date = datetime.date.today().isoformat()  # ISO string, as the date input reads and writes it
         self.loading_events: bool = False
+        self._events: list[Event] = []
+        self.preview_user_id: str = ""
+        self.preview_n_tracks_per_artist: int = 2
+        self.creating_preview: bool = False
         self.events_loaded: bool = False
         self.relevancy_score_registry = RelevancyScoreRegistry()
         self._event_source_map = event_source_factory(set(EventSourceType))
@@ -139,6 +148,81 @@ class EventScannerPage(NiceGUIPage):
                 self.table = ui.table(columns=EVENT_COLUMNS, rows=[], row_key="id", pagination=25).classes("tb-table")
                 self.table.bind_filter_from(self.filter_input, "value")
                 self._install_table_slots()
+                self._create_preview_panel()
+
+    def _create_preview_panel(self) -> None:
+        with ui.column().classes("tb-card w-full p-5 gap-3"):
+            ui.label("Preview these shows").style("font-size: 1.1rem; font-weight: 600;")
+            ui.label(
+                f"Make a Spotify playlist with the top tracks of up to {MAX_PREVIEW_ARTISTS} artists from this list, "
+                "highest hype first, or soonest first without LastFM ranking."
+            ).classes("tb-hint")
+            with ui.row().classes("items-center gap-4 flex-wrap"):
+                ui.input("Your Spotify user ID").props("outlined dense").bind_value(self, "preview_user_id").classes(
+                    "tb-input"
+                )
+                ui.select({1: "1 track per artist", 2: "2 tracks per artist", 3: "3 tracks per artist"}).props(
+                    "outlined dense"
+                ).bind_value(self, "preview_n_tracks_per_artist").classes("tb-input")
+                (
+                    ui.button("Make preview playlist", on_click=self._create_gig_preview)
+                    .classes("tb-btn")
+                    .bind_enabled_from(self, "creating_preview", backward=lambda creating: not creating)
+                )
+                ui.spinner("audio", size="sm").bind_visibility_from(self, "creating_preview")
+            self.preview_result = ui.column().classes("gap-1")
+
+    async def _create_gig_preview(self) -> None:
+        user_id = (self.preview_user_id or "").strip()
+        if not user_id:
+            ui.notify("Enter your Spotify user ID to make the playlist in your account", type="warning")
+            return
+        try:
+            source = make_preview_track_source(user_id)
+        except AccountNotConnectedError:
+            ui.notify(f'"{user_id}" has not connected Spotify yet. Connect via the Connect tab first.', type="warning")
+            return
+
+        playlist_name = f"[GIGS] Shows from {datetime.date.fromisoformat(self.start_date).strftime('%d %b %Y')}"
+        create_preview = partial(
+            create_gig_preview,
+            source=source,
+            events=self._get_events_in_display_order(),
+            playlist_name=playlist_name,
+            n_tracks_per_artist=self.preview_n_tracks_per_artist,
+        )
+        self.creating_preview = True
+        try:
+            # Spotify calls block, so they run in a thread to keep the page responsive
+            preview = await run.io_bound(create_preview)
+        except ValueError as exc:
+            ui.notify(str(exc), type="warning")
+            return
+        except SpotifyException as exc:
+            ui.notify(f"Spotify refused: {exc.msg}", type="negative")
+            return
+        finally:
+            self.creating_preview = False
+
+        self._show_gig_preview(preview)
+
+    def _show_gig_preview(self, preview: GigPreview) -> None:
+        self.preview_result.clear()
+        with self.preview_result:
+            ui.link(
+                f"Open {preview.playlist.name} on Spotify ({preview.playlist.n_tracks} tracks)",
+                preview.playlist.external_url,
+                new_tab=True,
+            ).classes("tb-link")
+            if preview.missing_artist_names:
+                ui.label(f"Not found on Spotify: {', '.join(preview.missing_artist_names)}").classes("tb-hint")
+
+    def _get_events_in_display_order(self) -> list[Event]:
+        if self.relevancy_score_registry.lastfm_score.active:
+            ordered_rows = sorted(self.table.rows, key=lambda row: row["hype"] or 0, reverse=True)
+        else:
+            ordered_rows = sorted(self.table.rows, key=lambda row: row["date"])
+        return [self._events[row["id"]] for row in ordered_rows]
 
     @property
     def block_scan_button(self):
@@ -155,6 +239,7 @@ class EventScannerPage(NiceGUIPage):
 
     def _show_events(self, events: list[Event]) -> None:
         rank_by_hype = self.relevancy_score_registry.lastfm_score.active
+        self._events = events
         self.table.rows = [self._event_to_row(idx, event) for idx, event in enumerate(events)]
         self.table.columns = [column for column in EVENT_COLUMNS if rank_by_hype or column["name"] != "hype"]
         self.table.pagination = {
