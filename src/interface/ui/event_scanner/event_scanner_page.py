@@ -41,6 +41,7 @@ HYPE_CELL_SLOT = """
 ARTIST_CELL_SLOT = """
 <q-td :props="props" style="white-space: normal; min-width: 14rem;">
     <span class="tb-artist">{{ props.value }}</span>
+    <div v-if="props.row.similar_to" class="tb-hint">Similar to {{ props.row.similar_to }}</div>
 </q-td>
 """
 DATE_CELL_SLOT = """
@@ -68,6 +69,8 @@ class EventScannerPage(NiceGUIPage):
         self.start_date = datetime.date.today().isoformat()  # ISO string, as the date input reads and writes it
         self.loading_events: bool = False
         self._events: list[Event] = []
+        self._all_rows: list[dict] = []
+        self.only_shows_for_me: bool = False
         self.preview_user_id: str = ""
         self.preview_n_tracks_per_artist: int = 2
         self.creating_preview: bool = False
@@ -139,6 +142,10 @@ class EventScannerPage(NiceGUIPage):
             with ui.column().classes("w-full gap-3").bind_visibility_from(self, "events_loaded"):
                 with ui.row().classes("w-full items-center justify-between gap-4 flex-wrap"):
                     self.summary_label = ui.label().classes("tb-section-label")
+                    ui.space()
+                    ui.switch("Only shows for me", on_change=self._apply_for_me_filter).bind_value(
+                        self, "only_shows_for_me"
+                    ).bind_visibility_from(self.relevancy_score_registry.lastfm_score, "active")
                     self.filter_input = (
                         ui.input(placeholder="Filter by artist, city or venue")
                         .props("outlined dense clearable")
@@ -240,7 +247,8 @@ class EventScannerPage(NiceGUIPage):
     def _show_events(self, events: list[Event]) -> None:
         rank_by_hype = self.relevancy_score_registry.lastfm_score.active
         self._events = events
-        self.table.rows = [self._event_to_row(idx, event) for idx, event in enumerate(events)]
+        self._all_rows = [self._event_to_row(idx, event) for idx, event in enumerate(events)]
+        self._apply_for_me_filter()
         self.table.columns = [column for column in EVENT_COLUMNS if rank_by_hype or column["name"] != "hype"]
         self.table.pagination = {
             "rowsPerPage": 25,
@@ -250,6 +258,14 @@ class EventScannerPage(NiceGUIPage):
         self.table.update()
         self.summary_label.text = _build_summary(len(events), datetime.date.fromisoformat(self.start_date))
         self.events_loaded = True
+
+    def _apply_for_me_filter(self) -> None:
+        # Shows for me: an artist I play, or one LastFM calls similar to an artist I play
+        if self.only_shows_for_me and self.relevancy_score_registry.lastfm_score.active:
+            self.table.rows = [row for row in self._all_rows if row["hype"] or row["similar_to"]]
+        else:
+            self.table.rows = list(self._all_rows)
+        self.table.update()
 
     def _install_table_slots(self) -> None:
         self.table.add_slot("body-cell-hype", HYPE_CELL_SLOT)
@@ -276,6 +292,7 @@ class EventScannerPage(NiceGUIPage):
         return {
             "id": idx,
             "hype": round(lastfm_score.get_score(event)) if lastfm_score.active else None,
+            "similar_to": ", ".join(lastfm_score.get_similar_top_artist_names(event)) if lastfm_score.active else "",
             "distance": self._get_distance_or_none(event),
             "artist": ", ".join(artist.name for artist in event.artists),
             "city": event.venue.location.city if event.venue.location else None,

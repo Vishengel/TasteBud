@@ -1,7 +1,9 @@
 import asyncio
 import logging
 from asyncio import CancelledError
+from collections.abc import Callable
 from enum import Enum
+from functools import partial
 from typing import ClassVar
 
 from application.event_scanner.relevancy.relevancy_score import RelevancyScore, RelevancyScoreSource
@@ -9,6 +11,29 @@ from domain.events.models import Artist, Event
 from infrastructure.lastfm.client import LastFMClient, Period
 
 logger = logging.getLogger(__name__)
+
+N_SIMILAR_SOURCE_ARTISTS: int = 25  # Each source artist costs one LastFM call on the first load; results are cached
+N_SIMILAR_ARTISTS_PER_SOURCE: int = 20
+
+
+def build_similar_artist_map(
+    top_artist_names: list[str], get_similar_artist_names: Callable[[str], list[str]]
+) -> dict[str, list[str]]:
+    """
+    Map each artist similar to one of the top artists to the top artists it resembles, most played first.
+
+    :param top_artist_names: Top artist names, most played first.
+    :param get_similar_artist_names: Returns the names of the artists similar to the given artist.
+    :return: Casefolded similar artist name to top artist names. Top artists themselves are left out.
+    """
+    top_artist_keys = {name.casefold() for name in top_artist_names}
+    similar_artist_map: dict[str, list[str]] = {}
+    for top_artist_name in top_artist_names[:N_SIMILAR_SOURCE_ARTISTS]:
+        for similar_artist_name in get_similar_artist_names(top_artist_name):
+            similar_artist_key = similar_artist_name.casefold()
+            if similar_artist_key not in top_artist_keys:
+                similar_artist_map.setdefault(similar_artist_key, []).append(top_artist_name)
+    return similar_artist_map
 
 
 class LastFMPeriodOption(str, Enum):
@@ -41,6 +66,7 @@ class LastFMRelevancyScore(RelevancyScore):
         self.username: str | None = None
         self.top_artists: list[Artist] = []
         self.top_artists_map: dict[str, Artist] = {}
+        self.similar_artist_map: dict[str, list[str]] = {}
         self._loaded_for: tuple[str, LastFMPeriodOption] | None = None
         self._loading_for: tuple[str, LastFMPeriodOption] | None = None
         self._load_top_artists_task: asyncio.Task | None = None
@@ -89,6 +115,17 @@ class LastFMRelevancyScore(RelevancyScore):
 
         return 100 * sum(artist.playcount for artist in event.artists if artist.playcount) / top_artist_playcount
 
+    def get_similar_top_artist_names(self, event: Event, max_names: int = 3) -> list[str]:
+        if not self.artists_loaded:
+            return []
+        similar_top_artist_names = [
+            top_artist_name
+            for artist in event.artists
+            if artist.name.casefold() not in self.top_artists_map
+            for top_artist_name in self.similar_artist_map.get(artist.name.casefold(), [])
+        ]
+        return list(dict.fromkeys(similar_top_artist_names))[:max_names]
+
     @classmethod
     def to_api_period(cls, period: LastFMPeriodOption) -> Period:
         return cls.PERIOD_MAPPING[period]
@@ -113,11 +150,17 @@ class LastFMRelevancyScore(RelevancyScore):
                 username=username,
                 period=self.to_api_period(period),
             )
+            similar_artist_map = await asyncio.to_thread(
+                build_similar_artist_map,
+                [artist.name for artist in top_artists],
+                partial(self.lastfm_client.get_similar_artists, limit=N_SIMILAR_ARTISTS_PER_SOURCE),
+            )
         except CancelledError:
             logger.info("Cancelled loading top artists for user %s in period %s", username, period)
             raise
 
         self.top_artists = top_artists
         self.top_artists_map = {artist.name.casefold(): artist for artist in top_artists}
+        self.similar_artist_map = similar_artist_map
         self._loaded_for = (username, period)
         logger.info("Finished loading top artists for user %s in period %s", username, period)
