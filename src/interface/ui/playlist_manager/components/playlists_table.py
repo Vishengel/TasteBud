@@ -14,14 +14,15 @@ class PlaylistTable:
 
         self.columns = [
             {"name": "idx", "label": "#", "field": "idx", "required": True, "align": "left", "sortable": True},
-            {"name": "playlist_name", "label": "Playlist", "field": "playlist_name", "required": True, "align": "left"},
+            {"name": "playlist_name", "label": "Name", "field": "playlist_name", "required": True, "align": "left"},
             {"name": "n_tracks", "label": "Tracks", "field": "n_tracks", "sortable": True},
             {"name": "owner", "label": "Owner", "field": "owner", "sortable": True},
-            {"name": "combine", "label": "Select", "field": "combine", "align": "center"},
+            {"name": "combine", "label": "", "field": "combine", "align": "center"},
         ]
 
         self.table: Table = ui.table(columns=self.columns, rows=self.rows, row_key="playlist_name")
         self._install_body_slot()
+        self.table.add_slot("no-data", '<div class="tb-hint q-pa-md">Enter a Spotify user ID to see playlists.</div>')
         self.table.on("row_selected_changed", self.on_select_changed)
 
     def update(self):
@@ -48,7 +49,12 @@ class PlaylistTable:
             r"""
                 <q-tr :props="props">
                     <q-td v-for="col in props.cols" :key="col.name" :props="props">
-                        <template v-if="col.name !== 'combine'">
+                        <template v-if="col.name === 'playlist_name'">
+                            <a :href="props.row.url" target="_blank" rel="noopener" class="tb-link">
+                                {{ props.row[col.field] }}
+                            </a>
+                        </template>
+                        <template v-else-if="col.name !== 'combine'">
                             {{ props.row[col.field] }}
                         </template>
                         <template v-else>

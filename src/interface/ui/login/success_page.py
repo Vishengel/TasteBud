@@ -3,7 +3,7 @@ import logging
 from nicegui import ui
 
 from infrastructure.spotify.client import SpotifyClient
-from interface.ui.layout import NiceGUIPage
+from interface.ui.layout import NiceGUIPage, page_header
 
 logger = logging.getLogger(__name__)
 
@@ -23,16 +23,14 @@ class SuccessPage(NiceGUIPage):
         except Exception:
             logger.warning("Could not fetch Spotify display name for user_id=%s", self.user_id, exc_info=True)
 
-        with ui.column().classes("items-center w-full mt-10 gap-6"):
-            with ui.card().classes("tb-card w-full max-w-md p-6 gap-4"):
-                ui.label("Connected!").style("color: var(--accent); font-size: 1.5rem; font-weight: 700;")
-                if display_name:
-                    ui.label(f"Logged in as: {display_name}").style("color: var(--text);")
-                else:
-                    ui.label("Connected! (couldn't fetch display name — but your token is saved)").style(
-                        "color: var(--muted);"
-                    )
-                ui.label("You can close this tab. Ask the blend host to add your Spotify user ID.").style(
-                    "color: var(--muted); font-size: 0.9rem;"
+        with ui.column().classes("tb-page tb-page-narrow gap-6"):
+            with ui.column().classes("gap-0"):
+                page_header(
+                    "You're connected",
+                    f"Spotify account {display_name or self.user_id} is linked to TasteBud.",
                 )
-                ui.link("Go to Blend", "/blend").style("color: var(--accent); text-decoration: underline;")
+            with ui.column().classes("tb-card w-full p-5 gap-3"):
+                ui.label("Tell whoever makes the blend your Spotify user ID, then they can add you.").classes("tb-hint")
+                with ui.row().classes("gap-4"):
+                    ui.link("Make a blend", "/blend").classes("tb-link")
+                    ui.link("See your playlists", "/playlist-manager").classes("tb-link")
