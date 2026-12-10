@@ -1,11 +1,13 @@
-from nicegui import ui
+from functools import partial
+
+from nicegui import run, ui
 from nicegui.events import GenericEventArguments
 
 from application.playlist_manager.playlist_manager import PlaylistManager
 from application.playlist_manager.service import make_playlist_manager
 from domain.exceptions import AccountNotConnectedError
 from domain.playlists.models import Playlist
-from interface.ui.layout import NiceGUIPage
+from interface.ui.layout import NiceGUIPage, page_header
 from interface.ui.playlist_manager.components.playlists_table import PlaylistTable
 
 
@@ -15,6 +17,7 @@ def _playlist_to_row(idx: int, playlist: Playlist):
         "playlist_name": playlist.name,
         "n_tracks": playlist.n_tracks,
         "owner": playlist.owner_id,
+        "url": playlist.external_url,
         "_playlist_object": playlist.model_dump(),
         "_selected": False,
     }
@@ -32,6 +35,8 @@ class PlaylistsPage(NiceGUIPage):
         self.main_table: PlaylistTable | None = None
         self.combined_playlist_table: PlaylistTable | None = None
         self._playlist_manager: PlaylistManager | None = None
+        self.combined_playlist_name: str = ""
+        self.combining: bool = False
 
     def _get_manager(self) -> PlaylistManager:
         assert self._playlist_manager is not None, "Load playlists for a user before using the manager"
@@ -65,9 +70,28 @@ class PlaylistsPage(NiceGUIPage):
         else:
             self.selected.remove(playlist)
 
+    @property
+    def can_combine(self) -> bool:
+        return len(self.selected) >= 2 and not self.combining
+
+    @property
+    def combine_button_text(self) -> str:
+        return f"Combine {len(self.selected)} playlists" if len(self.selected) >= 2 else "Select 2 or more to combine"
+
     async def combine(self):
         assert self.user_id
-        result = self._get_manager().create_combined_playlist(self.user_id, [pl.id for pl in self.selected])
+        self.combining = True
+        try:
+            # Spotify calls block, so they run in a thread to keep the page responsive
+            create_combined_playlist = partial(
+                self._get_manager().create_combined_playlist,
+                user_id=self.user_id,
+                playlist_ids=[playlist.id for playlist in self.selected],
+                combined_playlist_name=self.combined_playlist_name or None,
+            )
+            result = await run.io_bound(create_combined_playlist)
+        finally:
+            self.combining = False
         self.selected.clear()
 
         for row in self.main_table.rows:
@@ -76,41 +100,53 @@ class PlaylistsPage(NiceGUIPage):
 
         self.combined_playlist_table.rows.append(_playlist_to_row(len(self.combined_playlist_table.rows) + 1, result))
         self.combined_playlist_table.update()
-        return result
+        ui.notify(f"Created {result.name}", type="positive")
 
     async def create_page(self):
-        with ui.column().classes("w-full p-6 gap-4"):
-            ui.label("Playlist Manager").style("color: var(--accent); font-size: 1.5rem; font-weight: 700;")
-
-            with ui.row().classes("items-center gap-4 flex-wrap"):
-                (
-                    ui.input("Username", placeholder="Enter username")
-                    .props("outlined")
-                    .on("blur", self.update_playlists)
-                    .on("keydown.enter", self.update_playlists)
-                    .classes("tb-input")
+        with ui.column().classes("tb-page gap-6"):
+            with ui.column().classes("gap-0"):
+                page_header(
+                    "Playlists",
+                    "Combine playlists into one. "
+                    "Playlists TasteBud made are listed on the right, so you can find them again.",
                 )
-                ui.checkbox(
-                    "User-owned only",
-                    on_change=lambda e: self.main_table.filter_by_owner(e.value, self.user_id),
-                )
-                ui.button("Combine selected", on_click=self.combine).classes("tb-btn")
 
-            showing_playlists_label = ui.label().style("color: var(--muted); font-size: 0.85rem;")
+            with ui.column().classes("tb-card w-full p-5 gap-4"):
+                with ui.row().classes("items-center gap-4 flex-wrap"):
+                    (
+                        ui.input("Spotify user ID")
+                        .props("outlined dense")
+                        .on("blur", self.update_playlists)
+                        .on("keydown.enter", self.update_playlists)
+                        .classes("tb-input")
+                    )
+                    ui.switch(
+                        "Only playlists they own",
+                        on_change=lambda e: self.main_table.filter_by_owner(e.value, self.user_id),
+                    )
+                with ui.row().classes("items-center gap-4 flex-wrap"):
+                    (
+                        ui.input("Name for the combined playlist", placeholder="Combined Playlist <date>")
+                        .props("outlined dense")
+                        .bind_value(self, "combined_playlist_name")
+                        .classes("tb-input")
+                        .style("min-width: 20rem;")
+                    )
+                    (
+                        ui.button(on_click=self.combine)
+                        .classes("tb-btn")
+                        .bind_text_from(self, "combine_button_text")
+                        .bind_enabled_from(self, "can_combine")
+                    )
+                    ui.spinner("audio", size="sm").bind_visibility_from(self, "combining")
 
-            with ui.row().classes("w-full gap-4").style("flex-wrap: nowrap;"):
-                with ui.column().classes("gap-2").style("flex: 2; min-width: 0;"):
-                    ui.label("User-managed Playlists").style("color: var(--muted);")
+            with ui.row().classes("w-full gap-6 items-start").style("flex-wrap: wrap;"):
+                with ui.column().classes("gap-2").style("flex: 2 1 28rem; min-width: 0;"):
+                    ui.label("Their playlists").classes("tb-section-label")
                     self.main_table = PlaylistTable([], self.on_select_changed)
-                    self.main_table.table.classes("tb-table h-[65vh] overflow-y-auto w-full")
+                    self.main_table.table.classes("tb-table w-full").style("max-height: 65vh;")
 
-                with ui.column().classes("gap-2").style("flex: 1; min-width: 0;"):
-                    ui.label("Tastebud-managed Playlists").style("color: var(--muted);")
+                with ui.column().classes("gap-2").style("flex: 1 1 18rem; min-width: 0;"):
+                    ui.label("Made by TasteBud").classes("tb-section-label")
                     self.combined_playlist_table = PlaylistTable([], self.on_select_changed)
-                    self.combined_playlist_table.table.classes("tb-table h-[65vh] overflow-y-auto w-full")
-
-            (
-                showing_playlists_label.bind_text_from(
-                    self, "user_id", lambda user_id: f"Showing playlists for {user_id}"
-                ).bind_visibility_from(self.main_table, "has_rows")
-            )
+                    self.combined_playlist_table.table.classes("tb-table w-full").style("max-height: 65vh;")

@@ -8,7 +8,7 @@ from application.blend.blend_engine import BlendAdapter, BlendEngine, build_blen
 from domain.blend.models import BlendConfig, BlendResult, Platform, ScoredTrack
 from domain.exceptions import AccountNotConnectedError
 from domain.playlists.models import Playlist
-from interface.ui.layout import NiceGUIPage
+from interface.ui.layout import NiceGUIPage, page_header
 
 
 def _create_blend_playlist(
@@ -25,10 +25,7 @@ def _create_blend_playlist(
 
 
 def _stat_chip(text: str) -> None:
-    ui.label(text).style(
-        "background: var(--accent-hover); color: var(--accent); border: 1px solid var(--border);"
-        "border-radius: 999px; padding: 2px 10px; font-size: 0.8rem;"
-    )
+    ui.label(text).classes("tb-chip")
 
 
 def _track_row(position: int, track: ScoredTrack, is_shared: bool) -> None:
@@ -38,9 +35,7 @@ def _track_row(position: int, track: ScoredTrack, is_shared: bool) -> None:
             ui.label(track.name or track.uri).classes("ellipsis").style("color: var(--text);")
             ui.label(", ".join(track.artist_names)).classes("ellipsis").style("color: var(--muted); font-size: 0.8rem;")
         if is_shared:
-            ui.label("shared").style(
-                "color: var(--accent); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em;"
-            )
+            ui.label("shared").classes("tb-chip")
 
 
 def _default_playlist_name(user_ids: list[str]) -> str:
@@ -54,7 +49,7 @@ class BlendPage(NiceGUIPage):
         self.participant_inputs: list[ui.input] = []
         self.playlist_name_input: ui.input | None = None
         self.target_size_slider: ui.slider | None = None
-        self.result_card: ui.card | None = None
+        self.result_card: ui.column | None = None
         self.blending: bool = False
 
     def _get_all_user_ids(self) -> list[str]:
@@ -101,8 +96,8 @@ class BlendPage(NiceGUIPage):
         n_tracks_per_contributor = blend.get_n_tracks_per_contributor()
 
         with self.result_card:
-            ui.label(playlist.name).style("color: var(--text); font-size: 1.1rem; font-weight: 600;")
-            ui.link("Open on Spotify", playlist.external_url).style("color: var(--accent); text-decoration: underline;")
+            ui.label(playlist.name).style("font-size: 1.1rem; font-weight: 600;")
+            ui.link("Open on Spotify", playlist.external_url, new_tab=True).classes("tb-link")
 
             with ui.row().classes("w-full gap-2 flex-wrap"):
                 _stat_chip(f"{len(blend.tracks)} tracks")
@@ -118,52 +113,57 @@ class BlendPage(NiceGUIPage):
         self.result_card.set_visibility(True)
 
     async def create_page(self):
-        with ui.column().classes("items-center w-full mt-10 gap-6"):
-            with ui.card().classes("tb-card w-full max-w-lg p-6 gap-4"):
-                ui.label("Blend").style("color: var(--accent); font-size: 1.5rem; font-weight: 700;")
-
-                ui.label("Users").style("color: var(--muted); font-size: 0.85rem; text-transform: uppercase;")
-
-                initiator_input = ui.input("Your Spotify user ID").props("outlined").classes("tb-input w-full")
-                initiator_input.on("change", lambda e: setattr(self, "initiator_user_id", e.sender.value))
-
-                participant_container = ui.column().classes("w-full gap-2")
-
-                def add_participant():
-                    with participant_container:
-                        inp = (
-                            ui.input(f"Participant {len(self.participant_inputs) + 1} user ID")
-                            .props("outlined")
-                            .classes("tb-input w-full")
-                        )
-                        self.participant_inputs.append(inp)
-
-                ui.button("+ Add participant", on_click=add_participant).props("flat").style("color: var(--accent);")
-
-                ui.separator().style("border-color: var(--border);")
-
-                ui.label("Playlist settings").style(
-                    "color: var(--muted); font-size: 0.85rem; text-transform: uppercase;"
+        with ui.column().classes("tb-page gap-6"):
+            with ui.column().classes("gap-0"):
+                page_header(
+                    "Blend",
+                    "Make one playlist from the top tracks of two or more people. "
+                    "Everyone connects their Spotify account once on the Connect page.",
                 )
 
-                self.playlist_name_input = ui.input("Playlist name").props("outlined").classes("tb-input w-full")
-
-                with ui.column().classes("w-full gap-1"):
-                    ui.label("Target size").style("color: var(--muted); font-size: 0.85rem;")
-                    self.target_size_slider = (
-                        ui.slider(min=20, max=100, value=50).classes("w-full").style("accent-color: var(--accent);")
+            with ui.row().classes("w-full gap-6 items-start").style("flex-wrap: wrap;"):
+                with ui.column().classes("tb-card p-5 gap-4").style("flex: 1 1 22rem; max-width: 32rem;"):
+                    ui.label("Who is in the blend").classes("tb-section-label")
+                    initiator_input = (
+                        ui.input("Your Spotify user ID").props("outlined dense").classes("tb-input w-full")
                     )
-                    ui.label().bind_text_from(self.target_size_slider, "value", lambda v: f"{int(v)} tracks").style(
-                        "color: var(--muted); font-size: 0.8rem;"
+                    initiator_input.on("change", lambda e: setattr(self, "initiator_user_id", e.sender.value))
+
+                    participant_container = ui.column().classes("w-full gap-2")
+
+                    def add_participant():
+                        with participant_container:
+                            participant_input = (
+                                ui.input(f"Friend {len(self.participant_inputs) + 1} user ID")
+                                .props("outlined dense")
+                                .classes("tb-input w-full")
+                            )
+                            self.participant_inputs.append(participant_input)
+
+                    add_participant()
+                    ui.button("Add another friend", icon="add", on_click=add_participant).props("flat dense").classes(
+                        "tb-btn-quiet"
                     )
 
-                with ui.row().classes("w-full items-center gap-2 no-wrap mt-2"):
-                    (
-                        ui.button("Generate Blend", on_click=self._run_blend)
-                        .classes("tb-btn w-full")
-                        .bind_enabled_from(self, "blending", backward=lambda blending: not blending)
+                    ui.label("Playlist").classes("tb-section-label mt-2")
+                    self.playlist_name_input = (
+                        ui.input("Name", placeholder="[BLEND] you + friend <date>")
+                        .props("outlined dense")
+                        .classes("tb-input w-full")
                     )
-                    ui.spinner("audio", size="sm").bind_visibility_from(self, "blending")
+                    with ui.column().classes("w-full gap-0"):
+                        self.target_size_slider = ui.slider(min=20, max=100, step=5, value=50).classes("w-full")
+                        ui.label().bind_text_from(
+                            self.target_size_slider, "value", lambda value: f"{int(value)} tracks"
+                        ).classes("tb-hint")
 
-            self.result_card = ui.card().classes("tb-card w-full max-w-lg p-6 gap-2")
-            self.result_card.set_visibility(False)
+                    with ui.row().classes("w-full items-center gap-2 no-wrap"):
+                        (
+                            ui.button("Make blend", on_click=self._run_blend)
+                            .classes("tb-btn w-full")
+                            .bind_enabled_from(self, "blending", backward=lambda blending: not blending)
+                        )
+                        ui.spinner("audio", size="sm").bind_visibility_from(self, "blending")
+
+                self.result_card = ui.column().classes("tb-card p-5 gap-3").style("flex: 1 1 22rem; min-width: 0;")
+                self.result_card.set_visibility(False)

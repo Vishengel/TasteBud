@@ -9,9 +9,53 @@ from application.event_scanner.event_sources.event_source_factory import event_s
 from application.event_scanner.relevancy.relevancy_score_registry import RelevancyScoreRegistry
 from domain.events.models import Event
 from infrastructure.lastfm.relevancy_score import LastFMPeriodOption
-from interface.ui.layout import NiceGUIPage
+from interface.ui.layout import NiceGUIPage, page_header
 
 logger = logging.getLogger(__name__)
+
+EVENT_COLUMNS: list[dict] = [
+    {"name": "hype", "label": "Hype", "field": "hype", "sortable": True, "align": "left"},
+    {"name": "artist", "label": "Artists", "field": "artist", "sortable": True, "align": "left"},
+    {"name": "date", "label": "Date", "field": "date", "sortable": True, "align": "left"},
+    {"name": "venue", "label": "Venue", "field": "venue", "sortable": True, "align": "left"},
+    {"name": "city", "label": "City", "field": "city", "sortable": True, "align": "left"},
+    {"name": "distance", "label": "Distance", "field": "distance", "sortable": True, "align": "right"},
+    {"name": "url", "label": "", "field": "url", "align": "right"},
+]
+
+HYPE_CELL_SLOT = """
+<q-td :props="props">
+    <div class="tb-hype" :title="props.value + '% of your most played artist'">
+        <div class="tb-hype-track">
+            <div class="tb-hype-fill" :style="{width: Math.min(props.value, 100) + '%'}"></div>
+        </div>
+        <span class="tb-hype-value">{{ props.value }}</span>
+    </div>
+</q-td>
+"""
+ARTIST_CELL_SLOT = """
+<q-td :props="props" style="white-space: normal; min-width: 14rem;">
+    <span class="tb-artist">{{ props.value }}</span>
+</q-td>
+"""
+DATE_CELL_SLOT = """
+<q-td :props="props">{{ props.row.date_label }}</q-td>
+"""
+DISTANCE_CELL_SLOT = """
+<q-td :props="props">{{ props.value === null ? '' : props.value + ' km' }}</q-td>
+"""
+URL_CELL_SLOT = """
+<q-td :props="props">
+    <a v-if="props.value" :href="props.value" target="_blank" rel="noopener" class="tb-link">Details</a>
+</q-td>
+"""
+NO_DATA_SLOT = """
+<div class="tb-hint q-pa-md">No shows match. Try an earlier date, another genre or a shorter filter.</div>
+"""
+
+
+def _build_summary(n_events: int, start_date: datetime.date) -> str:
+    return f"{n_events} shows from {start_date.strftime('%A %d %B')}"
 
 
 class EventScannerPage(NiceGUIPage):
@@ -25,12 +69,18 @@ class EventScannerPage(NiceGUIPage):
         self._source_genre: dict[EventSourceType, str | None] = dict.fromkeys(self._event_source_map)
 
     async def create_page(self):
-        with ui.row().classes("justify-center items-start w-full mt-10"):
-            with ui.column().classes("w-2/3 gap-4 tb-card p-6"):
-                ui.label("Event Scanner").style("color: var(--accent); font-size: 1.5rem; font-weight: 700;")
+        lastfm_score = self.relevancy_score_registry.lastfm_score
 
+        with ui.column().classes("tb-page gap-6"):
+            with ui.column().classes("gap-0"):
+                page_header(
+                    "Upcoming shows",
+                    "Find concerts in the Netherlands and rank them by how much you play the artists on LastFM.",
+                )
+
+            with ui.column().classes("tb-card w-full p-5 gap-4"):
                 with ui.row().classes("gap-4 items-center flex-wrap"):
-                    ui.date_input("Start date", value=self.start_date).props("outlined").bind_value(
+                    ui.date_input("From", value=self.start_date).props("outlined dense").bind_value(
                         self, "start_date"
                     ).classes("tb-input")
 
@@ -39,81 +89,56 @@ class EventScannerPage(NiceGUIPage):
                         ui.checkbox(label).bind_value(self._source_enabled, source_type)
                         genres = source.get_genres()
                         if genres:
-                            ui.select(
-                                label=f"{label} genre",
-                                options=genres,
-                            ).props("outlined").bind_value(self._source_genre, source_type).bind_visibility_from(
-                                self._source_enabled, source_type
-                            ).classes("tb-input tb-select")
+                            ui.select(label="Genre", options=genres, clearable=True).props("outlined dense").bind_value(
+                                self._source_genre, source_type
+                            ).bind_visibility_from(self._source_enabled, source_type).classes("tb-input").style(
+                                "min-width: 12rem;"
+                            )
 
-                    ui.checkbox("LastFM scoring").bind_value(self.relevancy_score_registry.lastfm_score, "active")
-
+                with ui.row().classes("gap-4 items-center flex-wrap"):
+                    ui.switch("Rank by my LastFM plays").bind_value(lastfm_score, "active")
                     (
                         ui.input("LastFM username")
-                        .props("outlined")
-                        .on("blur", self.relevancy_score_registry.lastfm_score.prepare_top_artists)
-                        .on("keydown.enter", self.relevancy_score_registry.lastfm_score.prepare_top_artists)
-                        .bind_value(self.relevancy_score_registry.lastfm_score, "username")
-                        .bind_visibility_from(self.relevancy_score_registry.lastfm_score, "active")
+                        .props("outlined dense")
+                        .on("blur", lastfm_score.prepare_top_artists)
+                        .on("keydown.enter", lastfm_score.prepare_top_artists)
+                        .bind_value(lastfm_score, "username")
+                        .bind_visibility_from(lastfm_score, "active")
                         .classes("tb-input")
                     )
-
                     ui.select(
-                        label="Period",
-                        options=[p.value for p in LastFMPeriodOption],
-                        value=self.relevancy_score_registry.lastfm_score.period.value,
-                        on_change=lambda e: self.relevancy_score_registry.lastfm_score.set_period(
-                            LastFMPeriodOption(e.value)
-                        ),
-                    ).props("outlined").bind_visibility_from(
-                        self.relevancy_score_registry.lastfm_score, "active"
-                    ).classes("tb-input tb-select")
-
-                    self.lastfm_spinner = ui.spinner(size="sm").bind_visibility_from(
-                        self.relevancy_score_registry.lastfm_score, "loading_top_artists"
+                        label="Listening period",
+                        options=[period.value for period in LastFMPeriodOption],
+                        value=lastfm_score.period.value,
+                        on_change=lambda e: lastfm_score.set_period(LastFMPeriodOption(e.value)),
+                    ).props("outlined dense").bind_visibility_from(lastfm_score, "active").classes("tb-input").style(
+                        "min-width: 10rem;"
                     )
+                    with (
+                        ui.row().classes("items-center gap-2").bind_visibility_from(lastfm_score, "loading_top_artists")
+                    ):
+                        ui.spinner(size="sm")
+                        ui.label("Loading your top artists").classes("tb-hint")
 
-                with ui.row().classes("items-center gap-2"):
-                    self.scan_button = ui.button("Scan for events", on_click=self._scan_events).classes("tb-btn")
-                    self.scan_button.bind_enabled_from(self, "block_scan_button", backward=lambda x: not x)
-                    self.scan_spinner = ui.spinner("audio", size="sm").bind_visibility_from(self, "loading_events")
+                with ui.row().classes("items-center gap-3"):
+                    self.scan_button = ui.button("Find shows", on_click=self._scan_events).classes("tb-btn")
+                    self.scan_button.bind_enabled_from(self, "block_scan_button", backward=lambda blocked: not blocked)
+                    with ui.row().classes("items-center gap-2").bind_visibility_from(self, "loading_events"):
+                        ui.spinner("audio", size="sm")
+                        ui.label("Scanning the agenda, this takes a minute").classes("tb-hint")
 
-                columns = [
-                    {"name": "hype", "label": "HYPE", "field": "hype", "sortable": True, "align": "left"},
-                    {
-                        "name": "distance",
-                        "label": "Distance (km)",
-                        "field": "distance",
-                        "sortable": True,
-                        "align": "left",
-                    },
-                    {
-                        "name": "artist",
-                        "label": "Artist",
-                        "field": "artist",
-                        "sortable": True,
-                        "align": "left",
-                        "style": "text-wrap: wrap",
-                    },
-                    {"name": "city", "label": "City", "field": "city", "sortable": True, "align": "left"},
-                    {"name": "venue", "label": "Venue", "field": "venue", "sortable": True, "align": "left"},
-                    {"name": "date", "label": "Date", "field": "date", "sortable": True, "align": "left"},
-                    {"name": "url", "label": "URL", "field": "url", "sortable": True, "align": "left"},
-                ]
-                self.table = (
-                    ui.table(columns=columns, rows=[], row_key="id")
-                    .bind_visibility_from(self, "events_loaded")
-                    .props("sort-by='hype' sort-descending")
-                    .classes("tb-table w-full")
-                )
-                self.table.add_slot(
-                    "body-cell-url",
-                    """
-                    <q-td :props="props">
-                        <a :href="props.value" style="color: var(--accent);">{{ props.value }}</a>
-                    </q-td>
-                """,
-                )
+            with ui.column().classes("w-full gap-3").bind_visibility_from(self, "events_loaded"):
+                with ui.row().classes("w-full items-center justify-between gap-4 flex-wrap"):
+                    self.summary_label = ui.label().classes("tb-section-label")
+                    self.filter_input = (
+                        ui.input(placeholder="Filter by artist, city or venue")
+                        .props("outlined dense clearable")
+                        .classes("tb-input")
+                        .style("min-width: 18rem;")
+                    )
+                self.table = ui.table(columns=EVENT_COLUMNS, rows=[], row_key="id", pagination=25).classes("tb-table")
+                self.table.bind_filter_from(self.filter_input, "value")
+                self._install_table_slots()
 
     @property
     def block_scan_button(self):
@@ -126,9 +151,28 @@ class EventScannerPage(NiceGUIPage):
         finally:
             self.loading_events = False
 
+        self._show_events(events)
+
+    def _show_events(self, events: list[Event]) -> None:
+        rank_by_hype = self.relevancy_score_registry.lastfm_score.active
         self.table.rows = [self._event_to_row(idx, event) for idx, event in enumerate(events)]
+        self.table.columns = [column for column in EVENT_COLUMNS if rank_by_hype or column["name"] != "hype"]
+        self.table.pagination = {
+            "rowsPerPage": 25,
+            "sortBy": "hype" if rank_by_hype else "date",
+            "descending": rank_by_hype,
+        }
         self.table.update()
+        self.summary_label.text = _build_summary(len(events), datetime.date.fromisoformat(self.start_date))
         self.events_loaded = True
+
+    def _install_table_slots(self) -> None:
+        self.table.add_slot("body-cell-hype", HYPE_CELL_SLOT)
+        self.table.add_slot("body-cell-artist", ARTIST_CELL_SLOT)
+        self.table.add_slot("body-cell-date", DATE_CELL_SLOT)
+        self.table.add_slot("body-cell-distance", DISTANCE_CELL_SLOT)
+        self.table.add_slot("body-cell-url", URL_CELL_SLOT)
+        self.table.add_slot("no-data", NO_DATA_SLOT)
 
     async def _find_events(self) -> list[Event]:
         start_date = datetime.date.fromisoformat(self.start_date)
@@ -151,7 +195,8 @@ class EventScannerPage(NiceGUIPage):
             "artist": ", ".join(artist.name for artist in event.artists),
             "city": event.venue.location.city if event.venue.location else None,
             "venue": event.venue.name,
-            "date": event.date,
+            "date": event.date.isoformat(),
+            "date_label": event.date.strftime("%a %d %b"),
             "url": event.url,
         }
 
