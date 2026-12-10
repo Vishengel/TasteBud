@@ -3,6 +3,7 @@ from nicegui.events import GenericEventArguments
 
 from application.playlist_manager.playlist_manager import PlaylistManager
 from application.playlist_manager.service import make_playlist_manager
+from domain.exceptions import AccountNotConnectedError
 from domain.playlists.models import Playlist
 from interface.ui.layout import NiceGUIPage
 from interface.ui.playlist_manager.components.playlists_table import PlaylistTable
@@ -33,17 +34,21 @@ class PlaylistsPage(NiceGUIPage):
         self._playlist_manager: PlaylistManager | None = None
 
     def _get_manager(self) -> PlaylistManager:
-        if self._playlist_manager is None:
-            self._playlist_manager = make_playlist_manager()
+        assert self._playlist_manager is not None, "Load playlists for a user before using the manager"
         return self._playlist_manager
 
     async def load_playlists(self) -> list[Playlist]:
         assert self.user_id
         try:
-            return self._get_manager().get_all_playlists_for_user_id(self.user_id)
-        except Exception:
-            ui.notify(f'No playlists found for user "{self.user_id}"', type="negative", icon="warning", timeout=3000)
+            self._playlist_manager = make_playlist_manager(self.user_id)
+        except AccountNotConnectedError:
+            ui.notify(
+                f'"{self.user_id}" has not connected Spotify yet. Connect via the Connect tab first.',
+                type="warning",
+                timeout=5000,
+            )
             return []
+        return self._playlist_manager.get_all_playlists_for_user_id(self.user_id)
 
     async def update_playlists(self, e: GenericEventArguments):
         self.user_id = e.sender.value
