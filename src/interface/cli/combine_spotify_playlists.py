@@ -1,7 +1,7 @@
 import argparse
 
-from libs.spotify.playlist_management.playlist_manager import PlaylistManager
-from libs.spotify.spotify_client.spotify_client import SpotifyClient
+from infrastructure.spotify.client import SpotifyClient
+from infrastructure.spotify.playlist_management import SpotifyPlaylistManager
 
 
 def get_args():
@@ -14,8 +14,7 @@ def get_args():
 
 def main():
     args = get_args()
-    spotify_client = SpotifyClient()
-    playlist_manager = PlaylistManager(spotify_client)
+    playlist_manager = SpotifyPlaylistManager(SpotifyClient())
     playlist_manager.create_combined_playlist(
         user_id=args.user_name,
         playlist_names=args.playlist_names,

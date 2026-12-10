@@ -16,7 +16,7 @@ class GetEventSourceInfoResponse(BaseModel):
 
 
 class PodiuminfoSearchParams(BaseModel):
-    start_date: datetime.date | None = datetime.date.today()
+    start_date: datetime.date | None = None  # The event source defaults to today
     genre: str | None = None
 
 

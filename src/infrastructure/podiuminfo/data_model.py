@@ -28,6 +28,10 @@ class PodiuminfoInputGenre(IntEnum):
     def get_genres_as_strings(cls) -> list[str]:
         return [genre.name.title().replace("_", "/") for genre in cls]
 
+    @classmethod
+    def from_display_string(cls, genre: str) -> "PodiuminfoInputGenre":
+        return cls[genre.upper().replace("/", "_")]
+
 
 class PodiuminfoInputProvince(IntEnum):
     """Provinces get represented by integers in the Podiuminfo query parameters."""

@@ -6,8 +6,8 @@ from polars import DataFrame, col, read_parquet
 from spotipy import Spotify
 from tqdm import tqdm
 
-from libs.common.util.data_util import chunk_generator
-from libs.spotify.config import CONFIG
+from common.util.data_util import chunk_generator
+from infrastructure.spotify.config import CONFIG
 
 logger = logging.getLogger(__name__)
 
@@ -80,7 +80,7 @@ class SpotifyHistoryBuilder:
 
             for track in tracks_data:
                 try:
-                    all_artist_meta.extend(self._get_artist_meta_for_track(track))
+                    all_artist_meta.append(self._get_artist_meta_for_track(track))
                 except ValueError as exc:
                     logger.error(exc)
 

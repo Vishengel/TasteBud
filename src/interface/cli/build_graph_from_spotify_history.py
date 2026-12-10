@@ -9,7 +9,7 @@ from graph.graph_builders.grape_graph_builder import GrapeGraphBuilder
 from graph.graph_builders.graph_builder_pipeline import GraphBuilderPipeline
 from graph.graph_entity_collectors.graph_entity_collector import GraphEntityCollector
 from graph.graph_entity_collectors.graph_schema_builder import GraphSchemaBuilder
-from graph.graph_entity_collectors.lastfm_entity_source import LastFMEntitySource
+from infrastructure.lastfm.lastfm_entity_source import LastFMEntitySource
 from infrastructure.spotify.history.spotify_history_dataframe import SpotifyHistoryDataFrame
 
 logging.basicConfig(

@@ -16,3 +16,9 @@ def test_genres_as_strings_are_title_cased():
 
     pytest.assume(actual[0] == "Metal")
     pytest.assume(len(actual) == len(PodiuminfoInputGenre))
+
+
+def test_every_display_genre_maps_back_to_its_enum_member():
+    actual = [PodiuminfoInputGenre.from_display_string(genre) for genre in PodiuminfoInputGenre.get_genres_as_strings()]
+
+    assert actual == list(PodiuminfoInputGenre)

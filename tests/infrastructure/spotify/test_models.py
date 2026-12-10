@@ -22,6 +22,7 @@ def test_playlist_from_dict_reads_nested_fields():
 
     pytest.assume(playlist.n_tracks == 12)
     pytest.assume(playlist.owner_id == "alice")
+    pytest.assume(playlist.external_url == "https://open.spotify.com/playlist/abc")
     pytest.assume(playlist.generated_by_tastebud is False)
 
 

@@ -1,18 +1,22 @@
 import asyncio
 import datetime
+import logging
 
 from nicegui import ui
 
 from application.event_scanner.event_sources.event_source_base import EventSourceType
 from application.event_scanner.event_sources.event_source_factory import event_source_factory
 from application.event_scanner.relevancy.relevancy_score_registry import RelevancyScoreRegistry
+from domain.events.models import Event
 from infrastructure.lastfm.relevancy_score import LastFMPeriodOption
 from interface.ui.layout import NiceGUIPage
+
+logger = logging.getLogger(__name__)
 
 
 class EventScannerPage(NiceGUIPage):
     def __init__(self):
-        self.start_date = datetime.date.today()
+        self.start_date = datetime.date.today().isoformat()  # ISO string, as the date input reads and writes it
         self.loading_events: bool = False
         self.events_loaded: bool = False
         self.relevancy_score_registry = RelevancyScoreRegistry()
@@ -26,7 +30,7 @@ class EventScannerPage(NiceGUIPage):
                 ui.label("Event Scanner").style("color: var(--accent); font-size: 1.5rem; font-weight: 700;")
 
                 with ui.row().classes("gap-4 items-center flex-wrap"):
-                    ui.date_input("Start date", value=self.start_date.isoformat()).props("outlined").bind_value(
+                    ui.date_input("Start date", value=self.start_date).props("outlined").bind_value(
                         self, "start_date"
                     ).classes("tb-input")
 
@@ -57,7 +61,10 @@ class EventScannerPage(NiceGUIPage):
                     ui.select(
                         label="Period",
                         options=[p.value for p in LastFMPeriodOption],
-                        value=self.relevancy_score_registry.lastfm_score.period,
+                        value=self.relevancy_score_registry.lastfm_score.period.value,
+                        on_change=lambda e: self.relevancy_score_registry.lastfm_score.set_period(
+                            LastFMPeriodOption(e.value)
+                        ),
                     ).props("outlined").bind_visibility_from(
                         self.relevancy_score_registry.lastfm_score, "active"
                     ).classes("tb-input tb-select")
@@ -94,10 +101,18 @@ class EventScannerPage(NiceGUIPage):
                     {"name": "url", "label": "URL", "field": "url", "sortable": True, "align": "left"},
                 ]
                 self.table = (
-                    ui.table(columns=columns, rows=[], row_key="playlist_name")
+                    ui.table(columns=columns, rows=[], row_key="id")
                     .bind_visibility_from(self, "events_loaded")
                     .props("sort-by='hype' sort-descending")
                     .classes("tb-table w-full")
+                )
+                self.table.add_slot(
+                    "body-cell-url",
+                    """
+                    <q-td :props="props">
+                        <a :href="props.value" style="color: var(--accent);">{{ props.value }}</a>
+                    </q-td>
+                """,
                 )
 
     @property
@@ -106,39 +121,43 @@ class EventScannerPage(NiceGUIPage):
 
     async def _scan_events(self):
         self.loading_events = True
+        try:
+            events = await self._find_events()
+        finally:
+            self.loading_events = False
+
+        self.table.rows = [self._event_to_row(idx, event) for idx, event in enumerate(events)]
+        self.table.update()
+        self.events_loaded = True
+
+    async def _find_events(self) -> list[Event]:
+        start_date = datetime.date.fromisoformat(self.start_date)
         enabled_sources = [
             (source, self._source_genre.get(source_type))
             for source_type, source in self._event_source_map.items()
             if self._source_enabled.get(source_type)
         ]
         results = await asyncio.gather(
-            *[source.find_events(start_date=self.start_date, genre=genre) for source, genre in enabled_sources]
+            *[source.find_events(start_date=start_date, genre=genre) for source, genre in enabled_sources]
         )
-        events = [event for result in results for event in result]
+        return [event for result in results for event in result]
 
-        rows = []
-        for event in events:
-            rows.append(
-                {
-                    "hype": round(self.relevancy_score_registry.lastfm_score.get_score(event)),
-                    "distance": round(self.relevancy_score_registry.distance_score.get_score(event)),
-                    "artist": ", ".join(artist.name for artist in event.artists),
-                    "city": event.venue.location.city,
-                    "venue": event.venue.name,
-                    "date": event.date,
-                    "url": event.url,
-                }
-            )
+    def _event_to_row(self, idx: int, event: Event) -> dict:
+        lastfm_score = self.relevancy_score_registry.lastfm_score
+        return {
+            "id": idx,
+            "hype": round(lastfm_score.get_score(event)) if lastfm_score.active else None,
+            "distance": self._get_distance_or_none(event),
+            "artist": ", ".join(artist.name for artist in event.artists),
+            "city": event.venue.location.city if event.venue.location else None,
+            "venue": event.venue.name,
+            "date": event.date,
+            "url": event.url,
+        }
 
-        self.table.rows = rows
-        self.table.add_slot(
-            "body-cell-url",
-            """
-            <q-td :props="props">
-                <a :href="props.value" style="color: var(--accent);">{{ props.value }}</a>
-            </q-td>
-        """,
-        )
-        self.table.update()
-        self.loading_events = False
-        self.events_loaded = True
+    def _get_distance_or_none(self, event: Event) -> int | None:
+        try:
+            return round(self.relevancy_score_registry.distance_score.get_score(event))
+        except ValueError:
+            logger.warning("Could not determine the distance to %s at %s", event.url, event.venue.name)
+            return None

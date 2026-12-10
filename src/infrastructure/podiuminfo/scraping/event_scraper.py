@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 
 class PodiuminfoEventScraper:
     CONCERTAGENDA_URL: ClassVar[str] = "https://www.podiuminfo.nl/concertagenda/"
-    # We safely stay below Podiuminfo's rate limit by making 1 request per 0.5 seconds
+    # We safely stay below Podiuminfo's rate limit by making 1 request per second
     SAFE_CRAWL_DELAY: ClassVar[float] = 1.0
     # To Do: we want to move the full rate limit functionality to the async scrape engine
     SAFE_N_CONCURRENT_REQUESTS: ClassVar[int] = 1
@@ -36,7 +36,7 @@ class PodiuminfoEventScraper:
             for idx in range(cursor, cursor + self.concurrent_requests):
                 concurrent_query_param = query_params.model_copy(update={"_page": idx})
                 concurrent_query_params.append(concurrent_query_param)
-                cursor += self.concurrent_requests
+            cursor += self.concurrent_requests
 
             scrape_tasks = [
                 ScrapeTask(url=self.CONCERTAGENDA_URL, params=params.to_dict()) for params in concurrent_query_params
@@ -71,7 +71,7 @@ class PodiuminfoEventScraper:
 
     def _extract_all_events(self, html_results: Iterable[HttpResponse | None]) -> list[Event | None]:
         new_events = []
-        nested_events = [extract_events_from_html(result.text) for result in html_results]
+        nested_events = [extract_events_from_html(result.text) for result in html_results if result is not None]
         for event_list in nested_events:
             if len(event_list) > 0:
                 new_events.extend(event_list)

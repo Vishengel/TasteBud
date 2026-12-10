@@ -18,6 +18,8 @@ class DistanceRelevancyScore(RelevancyScore):
 
     def get_score(self, event: Event) -> float:
         full_event_location = event.venue.location
+        if full_event_location is None:
+            raise ValueError(f"Event at venue {event.venue.name} has no location to measure a distance to")
         event_city = Location(city=full_event_location.city, country=full_event_location.country)
         distance = self.geolocator.get_distance_between_locations(self.city_of_residence, event_city)
         return distance
