@@ -57,13 +57,11 @@ class SpotifyAdapter:
         return [_track_dict_to_scored_track(track_dict, score=0.0, contributor_ids=[]) for track_dict in tracks]
 
     def create_playlist(self, user_id: str, name: str, track_uris: list[str], description: str = "") -> Playlist:
-        playlist_dict = self._client.user_playlist_create(
-            user=user_id, name=name, public=False, description=description
+        playlist_dict = self._client.create_private_playlist_with_tracks(
+            user_id=user_id, name=name, track_uris=track_uris, description=description
         )
-        playlist_id = playlist_dict["id"]
-        self._client.replace_tracks_in_playlist(playlist_id, track_uris)
         return Playlist(
-            id=playlist_id,
+            id=playlist_dict["id"],
             name=playlist_dict["name"],
             external_url=playlist_dict["external_urls"]["spotify"],
             n_tracks=len(track_uris),
