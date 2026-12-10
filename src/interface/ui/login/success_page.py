@@ -16,7 +16,7 @@ class SuccessPage(NiceGUIPage):
         display_name: str | None = None
         try:
             client = SpotifyClient(user_id=self.user_id)
-            profile = client.current_user()
+            profile = client.fetch_current_user()
             if profile["id"] != self.user_id:
                 raise ValueError(f"Token mismatch: expected {self.user_id!r}, got {profile['id']!r}")
             display_name = profile.get("display_name") or self.user_id

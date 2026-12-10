@@ -2,7 +2,7 @@ from typing import Any
 
 from pydantic import BaseModel, model_validator
 
-from infrastructure.spotify.config import CONFIG
+from infrastructure.spotify.config import TASTEBUD_PLAYLIST_WATERMARK
 
 
 class SpotifyPlaylist(BaseModel):
@@ -34,7 +34,7 @@ class SpotifyPlaylist(BaseModel):
     @model_validator(mode="after")
     def set_generated_by_tastebud(self):
         if self.generated_by_tastebud is None:
-            self.generated_by_tastebud = CONFIG.tastebud_playlist_watermark in self.description
+            self.generated_by_tastebud = TASTEBUD_PLAYLIST_WATERMARK in self.description
         return self
 
     def __hash__(self):

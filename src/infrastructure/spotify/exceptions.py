@@ -1,0 +1,2 @@
+class EmptySpotifyResponseError(ValueError):
+    pass

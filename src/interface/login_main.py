@@ -43,7 +43,8 @@ async def spotify_callback(request: Request):
     BaseConfig.ensure_dirs()
     try:
         token = make_spotify_oauth(user_id).get_access_token(code, as_dict=False)
-        authorized_user_id = Spotify(auth=token).me()["id"] if token else None
+        profile = Spotify(auth=token).me() if token else None
+        authorized_user_id = profile["id"] if profile else None
     except (SpotifyException, SpotifyOauthError):
         logger.exception("Spotify OAuth error for user_id=%s", user_id)
         ui.navigate.to("/login?error=auth_failed")
