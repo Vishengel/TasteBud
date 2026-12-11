@@ -1,0 +1,21 @@
+services:
+  tastebud:
+    # Built by .github/workflows/docker-image.yml on every push to master
+    image: ghcr.io/vishengel/tastebud:latest
+    container_name: tastebud
+    ports:
+      - "8000:8000"
+    environment:
+      # Amsterdam time for the log timestamps, as a POSIX rule because the slim image has no time zone files
+      TZ: CET-1CEST,M3.5.0,M10.5.0/3
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - tastebud-cache:/app/cache  # Spotify logins and the LastFM, Podiuminfo and geocoding caches
+      - tastebud-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  tastebud-cache:
+  tastebud-data:
