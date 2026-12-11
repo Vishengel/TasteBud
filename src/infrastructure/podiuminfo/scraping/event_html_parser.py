@@ -80,6 +80,6 @@ def extract_events_from_html(page_html: str) -> list[Event | None]:
         return []
 
     event_json_tags = agenda_comment.find_all_next("script", type="application/ld+json")
-    event_jsons = [json.loads(tag.contents[0]) for tag in event_json_tags]
+    event_jsons = [json.loads(tag.get_text()) for tag in event_json_tags]
 
     return [_serialize_event_json(event_json) for event_json in event_jsons]

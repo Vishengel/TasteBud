@@ -77,10 +77,3 @@ class Event(BaseModel):
     date: datetime.date
     venue: Venue
     url: str | None = None
-
-
-class Playlist(BaseModel):
-    id: str
-    name: str
-    external_url: str
-    n_tracks: int

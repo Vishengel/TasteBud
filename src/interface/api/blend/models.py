@@ -1,7 +1,7 @@
 from pydantic import BaseModel
 
 from domain.blend.models import BlendConfig, Platform
-from domain.events.models import Playlist
+from domain.playlists.models import Playlist
 
 
 class BlendParticipant(BaseModel):

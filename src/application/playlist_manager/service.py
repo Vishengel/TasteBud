@@ -3,5 +3,5 @@ from infrastructure.spotify.client import SpotifyClient
 from infrastructure.spotify.playlist_management import SpotifyPlaylistManager
 
 
-def make_playlist_manager() -> PlaylistManager:
-    return SpotifyPlaylistManager(SpotifyClient())
+def make_playlist_manager(user_id: str) -> PlaylistManager:
+    return SpotifyPlaylistManager(SpotifyClient(user_id=user_id), user_id=user_id)
