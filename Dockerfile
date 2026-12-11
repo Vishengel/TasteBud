@@ -13,6 +13,7 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev
 
 # Copy only what the app needs
+COPY base_config.py base_config.py
 COPY src/ src/
 
 FROM python:3.12-slim AS runtime
@@ -27,6 +28,7 @@ WORKDIR /app
 RUN useradd --create-home --uid 10001 appuser
 
 COPY --from=builder /opt/venv /opt/venv
+COPY --from=builder /app/base_config.py /app/base_config.py
 COPY --from=builder /app/src /app/src
 
 RUN chown -R appuser:appuser /app
