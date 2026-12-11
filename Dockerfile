@@ -7,7 +7,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+COPY --from=ghcr.io/astral-sh/uv:0.7.19 /uv /uvx /bin/
 
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev
@@ -31,7 +31,8 @@ COPY --from=builder /opt/venv /opt/venv
 COPY --from=builder /app/base_config.py /app/base_config.py
 COPY --from=builder /app/src /app/src
 
-RUN chown -R appuser:appuser /app
+# Volumes mount over these; a new named volume takes over their owner, so the app can write its caches and tokens
+RUN mkdir -p /app/cache /app/data && chown -R appuser:appuser /app
 USER appuser
 
 EXPOSE 8000
