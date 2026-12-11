@@ -2,12 +2,13 @@ from typing import Any
 
 from pydantic import BaseModel, model_validator
 
-from infrastructure.spotify.config import CONFIG
+from infrastructure.spotify.config import TASTEBUD_PLAYLIST_WATERMARK
 
 
 class SpotifyPlaylist(BaseModel):
     name: str
     href: str
+    external_url: str
     id: str
     description: str
     tracks_url: str
@@ -21,6 +22,7 @@ class SpotifyPlaylist(BaseModel):
         return cls(
             name=spotify_playlist_dict["name"],
             href=spotify_playlist_dict["href"],
+            external_url=spotify_playlist_dict["external_urls"]["spotify"],
             id=spotify_playlist_dict["id"],
             description=spotify_playlist_dict["description"],
             tracks_url=spotify_playlist_dict["tracks"]["href"],
@@ -32,7 +34,7 @@ class SpotifyPlaylist(BaseModel):
     @model_validator(mode="after")
     def set_generated_by_tastebud(self):
         if self.generated_by_tastebud is None:
-            self.generated_by_tastebud = CONFIG.tastebud_playlist_watermark in self.description
+            self.generated_by_tastebud = TASTEBUD_PLAYLIST_WATERMARK in self.description
         return self
 
     def __hash__(self):

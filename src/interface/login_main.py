@@ -2,12 +2,11 @@ import logging
 import re
 
 from nicegui import ui
-from spotipy import CacheFileHandler, SpotifyException, SpotifyOAuth
+from spotipy import Spotify, SpotifyException, SpotifyOauthError
 from starlette.requests import Request
 
 from common.config import BaseConfig
-from infrastructure.spotify.client import SpotifyClient
-from infrastructure.spotify.config import CONFIG
+from infrastructure.spotify.auth import get_credentials_cache_path, make_spotify_oauth
 from interface.ui.layout import common_layout
 from interface.ui.login.login_page import LoginPage
 from interface.ui.login.success_page import SuccessPage
@@ -42,27 +41,25 @@ async def spotify_callback(request: Request):
 
     # Attempt token exchange
     BaseConfig.ensure_dirs()
-    cache_filename = f"credentials_{user_id}"
     try:
-        oauth = SpotifyOAuth(
-            client_id=CONFIG.spotipy_client_id,
-            client_secret=CONFIG.spotipy_client_secret.get_secret_value(),
-            redirect_uri=CONFIG.spotipy_redirect_uri,
-            scope=" ".join(SpotifyClient.SCOPE),
-            cache_handler=CacheFileHandler(cache_path=CONFIG.cache_dir / cache_filename),
-        )
-        token = oauth.get_access_token(code, as_dict=False)
-        if not token:
-            logger.error("Token exchange returned no token for user_id=%s", user_id)
-            ui.navigate.to("/login?error=auth_failed")
-            return
-    except SpotifyException as exc:
-        logger.exception("Spotify OAuth error for user_id=%s: %s", user_id, exc)
+        token = make_spotify_oauth(user_id).get_access_token(code, as_dict=False)
+        profile = Spotify(auth=token).me() if token else None
+        authorized_user_id = profile["id"] if profile else None
+    except (SpotifyException, SpotifyOauthError):
+        logger.exception("Spotify OAuth error for user_id=%s", user_id)
         ui.navigate.to("/login?error=auth_failed")
         return
-    except Exception:
-        logger.exception("Unexpected error during token exchange for user_id=%s", user_id)
+
+    if authorized_user_id is None:
+        logger.error("Token exchange returned no token for user_id=%s", user_id)
         ui.navigate.to("/login?error=auth_failed")
+        return
+
+    # Someone logged in to Spotify with another account than the user id they entered
+    if authorized_user_id != user_id:
+        logger.warning("User id %s authorized Spotify account %s instead", user_id, authorized_user_id)
+        get_credentials_cache_path(user_id).unlink(missing_ok=True)
+        ui.navigate.to("/login?error=wrong_account")
         return
 
     # Success: redirect to login/success page

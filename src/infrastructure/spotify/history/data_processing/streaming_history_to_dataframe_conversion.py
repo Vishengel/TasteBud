@@ -1,11 +1,11 @@
+import json
 import logging
 from pathlib import Path
 from typing import Literal
 
 import polars as pl
 
-from libs.common.util.file_util import get_files_in_dir, load_json_from_file
-from libs.spotify.config import CONFIG
+from infrastructure.spotify.config import CONFIG
 
 logger = logging.getLogger(__name__)
 
@@ -22,7 +22,7 @@ def get_spotify_history_files_in_dir(
     else:
         logger.info("Getting all .json files.")
         file_pattern = "*.json"
-    return get_files_in_dir(dir_path, file_pattern=file_pattern)
+    return sorted(dir_path.glob(file_pattern))
 
 
 def _get_year_range_from_json_file_names(json_files: list[Path]) -> str:
@@ -37,7 +37,7 @@ def _get_year_range_from_json_file_names(json_files: list[Path]) -> str:
 
 def _get_records_from_json(json_path: Path) -> list[dict]:
     track_records: list[dict] = []
-    json_dict = load_json_from_file(json_path=json_path)
+    json_dict = json.loads(json_path.read_text(encoding="utf-8"))
     for track_record in json_dict:
         track_records.append(
             {

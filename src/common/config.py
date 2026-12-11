@@ -13,6 +13,7 @@ class BaseConfig(BaseSettings):
         env_file=project_root / ".env",
         env_file_encoding="utf-8",
         env_ignore_empty=True,
+        extra="ignore",  # Every integration reads the same .env, so each config sees the others' keys
     )
 
     @classmethod

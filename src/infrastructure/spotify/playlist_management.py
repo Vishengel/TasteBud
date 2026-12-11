@@ -2,7 +2,7 @@ from datetime import datetime
 
 from domain.playlists.models import Playlist, Track
 from infrastructure.spotify.client import SpotifyClient
-from infrastructure.spotify.config import CONFIG
+from infrastructure.spotify.config import TASTEBUD_PLAYLIST_WATERMARK
 from infrastructure.spotify.models import SpotifyPlaylist, SpotifyTrack
 
 
@@ -17,15 +17,15 @@ def _create_default_combined_playlist_name() -> str:
 
 def _create_description(playlist_names: list[str]) -> str:
     if len(playlist_names) == 0:
-        return CONFIG.tastebud_playlist_watermark
-    return f"{' + '.join(playlist_names)}. {CONFIG.tastebud_playlist_watermark}"
+        return TASTEBUD_PLAYLIST_WATERMARK
+    return f"{' + '.join(playlist_names)}. {TASTEBUD_PLAYLIST_WATERMARK}"
 
 
 def _to_domain_playlist(sp: SpotifyPlaylist) -> Playlist:
     return Playlist(
         id=sp.id,
         name=sp.name,
-        external_url=sp.href,
+        external_url=sp.external_url,
         n_tracks=sp.n_tracks,
         owner_id=sp.owner_id,
         generated_by_tastebud=sp.generated_by_tastebud or False,
@@ -81,7 +81,7 @@ class SpotifyPlaylistManager:
 
         combined_playlist_id = self._name_to_id_map[combined_playlist_name]
         self.spotify_client.replace_tracks_in_playlist(combined_playlist_id, [t.uri for t in tracks])
-        updated = SpotifyPlaylist.from_spotify_playlist_dict(self.spotify_client.playlist(combined_playlist_id))
+        updated = SpotifyPlaylist.from_spotify_playlist_dict(self.spotify_client.fetch_playlist(combined_playlist_id))
         self._playlists[combined_playlist_id] = updated
         return _to_domain_playlist(updated)
 
@@ -107,7 +107,9 @@ class SpotifyPlaylistManager:
         return name in self._name_to_id_map
 
     def _create_spotify_playlist(self, user_id: str, name: str, description: str) -> SpotifyPlaylist:
-        playlist_dict = self.spotify_client.user_playlist_create(user=user_id, name=name, description=description)
+        playlist_dict = self.spotify_client.create_playlist(
+            user_id=user_id, name=name, description=description, public=True
+        )
         sp = SpotifyPlaylist.from_spotify_playlist_dict(playlist_dict)
         sp.generated_by_tastebud = True
         self._playlists[sp.id] = sp

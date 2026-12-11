@@ -1,0 +1,273 @@
+@font-face {
+    font-family: "Big Shoulders Display";
+    src: url("/tastebud-static/fonts/big-shoulders-display-latin-800-normal.woff2") format("woff2");
+    font-weight: 800;
+    font-display: swap;
+}
+
+:root {
+    --bg: #16111b;
+    --surface: #201828;
+    --border: #35293f;
+    --text: #f3ede4;
+    --muted: #a99db2;
+    --accent: #f5b642;
+    --accent-dim: #d9922a;
+    --accent-hover: rgba(245, 182, 66, 0.08);
+    --danger: #f08a7e;
+    --display-font: "Big Shoulders Display", "Arial Narrow", sans-serif;
+
+    /* Quasar's primary drives checkboxes, sliders and focus rings */
+    --q-primary: #f5b642;
+}
+
+body {
+    background-color: var(--bg) !important;
+    color: var(--text) !important;
+}
+
+/* Quasar uppercases buttons by default */
+.q-btn {
+    text-transform: none !important;
+}
+
+:focus-visible {
+    outline: 2px solid var(--accent) !important;
+    outline-offset: 2px;
+}
+
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+    -webkit-box-shadow: 0 0 0 1000px var(--surface) inset !important;
+    -webkit-text-fill-color: var(--text) !important;
+}
+
+/* header */
+.tb-header {
+    background: var(--bg) !important;
+    border-bottom: 1px solid var(--border);
+    padding: 0.75rem 1.5rem;
+}
+.tb-wordmark {
+    font-family: var(--display-font);
+    font-weight: 800;
+    font-size: 2rem;
+    line-height: 1;
+    color: var(--accent) !important;
+    text-decoration: none;
+    letter-spacing: 0.01em;
+}
+.tb-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+}
+.tb-nav a {
+    color: var(--muted);
+    text-decoration: none;
+    padding: 0.35rem 0.75rem;
+    border-radius: 999px;
+    font-size: 0.95rem;
+}
+.tb-nav a:hover {
+    color: var(--text);
+}
+.tb-nav a.active {
+    color: var(--bg);
+    background: var(--accent);
+    font-weight: 600;
+}
+
+/* page structure */
+.tb-page {
+    width: 100%;
+    max-width: 72rem;
+    margin: 0 auto;
+    padding: 2.5rem 1.5rem 4rem;
+}
+.tb-page-narrow {
+    max-width: 36rem;
+}
+.tb-title {
+    font-family: var(--display-font);
+    font-weight: 800;
+    font-size: clamp(2.75rem, 6vw, 4.5rem);
+    line-height: 0.95;
+    color: var(--text);
+    margin: 0;
+}
+.tb-lede {
+    color: var(--muted);
+    font-size: 1rem;
+    max-width: 38rem;
+    margin-top: 0.75rem;
+}
+.tb-section-label {
+    color: var(--muted);
+    font-size: 0.9rem;
+    font-weight: 500;
+}
+.tb-hint {
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+.tb-error {
+    color: var(--danger);
+}
+
+/* panels */
+.tb-card {
+    background: var(--surface) !important;
+    border: 1px solid var(--border) !important;
+    border-radius: 10px !important;
+    box-shadow: none !important;
+}
+
+/* buttons */
+.tb-btn.q-btn {
+    background: var(--accent) !important;
+    border-radius: 8px !important;
+    font-weight: 600 !important;
+}
+.tb-btn.q-btn:hover {
+    background: var(--accent-dim) !important;
+}
+.tb-btn.q-btn .q-btn__content {
+    color: var(--bg) !important;
+}
+.tb-btn.q-btn .q-focus-helper {
+    display: none !important;
+}
+.tb-btn-quiet.q-btn {
+    color: var(--accent) !important;
+}
+.bg-primary { background: var(--accent) !important; }
+.text-primary { color: var(--accent) !important; }
+
+/* inputs and selects */
+.tb-input .q-field__control {
+    background: rgba(243, 237, 228, 0.04) !important;
+    border-radius: 8px !important;
+}
+.tb-input.q-field--outlined .q-field__control:before {
+    border-color: var(--border) !important;
+    border-radius: 8px !important;
+}
+.tb-input.q-field--outlined .q-field__control:hover:before {
+    border-color: var(--muted) !important;
+}
+.tb-input.q-field--outlined.q-field--focused .q-field__control:after {
+    border-color: var(--accent) !important;
+    border-radius: 8px !important;
+}
+.tb-input .q-field__label {
+    color: var(--muted) !important;
+}
+.tb-input.q-field--float .q-field__label {
+    color: var(--accent) !important;
+}
+.tb-input input,
+.tb-input textarea,
+.tb-input .q-field__native,
+.tb-input .q-field__input {
+    color: var(--text) !important;
+}
+
+.q-menu {
+    background: var(--surface) !important;
+    border: 1px solid var(--border) !important;
+    color: var(--text) !important;
+}
+.q-item:hover {
+    background: var(--accent-hover) !important;
+}
+.q-item__label {
+    color: var(--text) !important;
+}
+
+/* tables */
+.tb-table {
+    width: 100% !important;
+}
+.tb-table.q-table__card,
+.tb-table .q-table__container {
+    background: var(--surface) !important;
+    color: var(--text) !important;
+    border: 1px solid var(--border);
+    border-radius: 10px !important;
+    box-shadow: none !important;
+}
+.tb-table .q-table {
+    background: transparent !important;
+}
+.tb-table thead tr th {
+    background: var(--surface) !important;
+    color: var(--muted) !important;
+    border-bottom: 1px solid var(--border) !important;
+    font-weight: 500 !important;
+    font-size: 0.85rem !important;
+}
+.tb-table tbody tr td {
+    border-bottom: 1px solid var(--border) !important;
+    color: var(--text) !important;
+}
+.tb-table tbody tr:hover td {
+    background: var(--accent-hover) !important;
+}
+.tb-table .q-table__bottom {
+    color: var(--muted) !important;
+    border-top: 1px solid var(--border) !important;
+}
+
+/* event scanner */
+.tb-hype {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 7rem;
+}
+.tb-hype-track {
+    flex: 1;
+    height: 6px;
+    background: var(--border);
+    border-radius: 3px;
+    overflow: hidden;
+}
+.tb-hype-fill {
+    height: 100%;
+    background: var(--accent);
+}
+.tb-hype-value {
+    color: var(--muted);
+    font-size: 0.8rem;
+    width: 2rem;
+    text-align: right;
+}
+.tb-artist {
+    font-weight: 600;
+}
+.tb-link {
+    color: var(--accent) !important;
+    text-decoration: none;
+}
+.tb-link:hover {
+    text-decoration: underline;
+}
+
+/* blend */
+.tb-chip {
+    background: var(--accent-hover);
+    color: var(--accent);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 2px 10px;
+    font-size: 0.8rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    * {
+        transition: none !important;
+        animation: none !important;
+    }
+}

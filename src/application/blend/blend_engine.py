@@ -1,8 +1,8 @@
-from collections import Counter
 from typing import Protocol
 
-from domain.blend.models import BlendConfig, ScoredTrack, UserTasteProfile
-from domain.events.models import Playlist
+from domain.blend.blend_operations import find_shared_artist_ids, get_top_tracks, merge_profiles
+from domain.blend.models import BlendConfig, BlendResult, ScoredTrack, UserTasteProfile
+from domain.playlists.models import Playlist
 
 
 def build_blend_description(user_ids: list[str], config: BlendConfig) -> str:
@@ -27,36 +27,19 @@ class BlendEngine:
     def __init__(self, adapters: list[BlendAdapter]):
         self._adapters = adapters
 
-    def create_blend(self, user_ids: list[str], config: BlendConfig) -> list[ScoredTrack]:
+    def create_blend(self, user_ids: list[str], config: BlendConfig) -> BlendResult:
         profiles = [
             adapter.get_taste_profile(user_id, config.time_weights)
-            for adapter, user_id in zip(self._adapters, user_ids, strict=False)
+            for adapter, user_id in zip(self._adapters, user_ids, strict=True)
         ]
 
-        merged = self._merge_profiles(profiles)
-        result = sorted(merged, key=lambda t: t.score, reverse=True)[: config.target_size]
+        merged_profile = merge_profiles(profiles)
+        tracks = get_top_tracks(merged_profile.scored_tracks, config.target_size)
 
-        if len(result) < config.target_size:
-            shared_artist_ids = self._find_shared_artist_ids(profiles)
-            result = self._expand_with_artists(result, shared_artist_ids, config.target_size)
+        if len(tracks) < config.target_size:
+            tracks = self._expand_with_artists(tracks, find_shared_artist_ids(profiles), config.target_size)
 
-        return result
-
-    def _merge_profiles(self, profiles: list[UserTasteProfile]) -> list[ScoredTrack]:
-        scores: dict[str, float] = {}
-        meta: dict[str, ScoredTrack] = {}
-
-        for profile in profiles:
-            for track in profile.scored_tracks:
-                scores[track.uri] = scores.get(track.uri, 0.0) + track.score
-                if track.uri not in meta:
-                    meta[track.uri] = track
-
-        return [meta[uri].model_copy(update={"score": score}) for uri, score in scores.items()]
-
-    def _find_shared_artist_ids(self, profiles: list[UserTasteProfile]) -> list[str]:
-        artist_counts = Counter(artist_id for profile in profiles for artist_id in profile.top_artist_ids)
-        return [aid for aid, count in artist_counts.items() if count >= 2]
+        return BlendResult(tracks=tracks, n_participants=len(profiles))
 
     def _expand_with_artists(
         self,
@@ -64,7 +47,7 @@ class BlendEngine:
         shared_artist_ids: list[str],
         target_size: int,
     ) -> list[ScoredTrack]:
-        existing_uris = {t.uri for t in current}
+        existing_uris = {track.uri for track in current}
         expansion_adapter = self._adapters[0]
         result = list(current)
 

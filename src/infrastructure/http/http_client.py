@@ -2,8 +2,12 @@ from typing import Any, Protocol
 
 
 class HttpResponse(Protocol):
-    status_code: int
-    text: str
+    # Read-only properties so httpx.Response, whose text is a property, satisfies the protocol
+    @property
+    def status_code(self) -> int: ...
+
+    @property
+    def text(self) -> str: ...
 
     def json(self, **kwargs: Any) -> Any: ...
 
