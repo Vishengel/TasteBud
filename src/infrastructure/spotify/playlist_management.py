@@ -44,7 +44,8 @@ class SpotifyPlaylistManager:
         self._name_to_id_map = {pl.name: pl.id for pl in self._playlists.values()}
 
     def get_all_playlists_for_user_id(self, user_id: str) -> list[Playlist]:
-        raw_playlists = self.spotify_client.fetch_all_playlists(user_id)
+        self._check_is_logged_in_user(user_id)
+        raw_playlists = self.spotify_client.fetch_own_playlists()
         return [_to_domain_playlist(SpotifyPlaylist.from_spotify_playlist_dict(pl)) for pl in raw_playlists]
 
     def get_tracks_for_playlist_id(self, playlist_id: str) -> list[Track]:
@@ -58,6 +59,7 @@ class SpotifyPlaylistManager:
         playlist_names: list[str] | None = None,
         combined_playlist_name: str | None = None,
     ) -> Playlist:
+        self._check_is_logged_in_user(user_id)
         if playlist_ids is not None:
             tracks = self._combine_playlists_by_id(playlist_ids)
         elif playlist_names is not None:
@@ -77,7 +79,7 @@ class SpotifyPlaylistManager:
                 description_source = playlist_names
             elif playlist_ids:
                 description_source = [self._playlists[pid].name for pid in playlist_ids]
-            self._create_spotify_playlist(user_id, combined_playlist_name, _create_description(description_source))
+            self._create_spotify_playlist(combined_playlist_name, _create_description(description_source))
 
         combined_playlist_id = self._name_to_id_map[combined_playlist_name]
         self.spotify_client.replace_tracks_in_playlist(combined_playlist_id, [t.uri for t in tracks])
@@ -86,7 +88,8 @@ class SpotifyPlaylistManager:
         return _to_domain_playlist(updated)
 
     def create_playlist(self, user_id: str, name: str, description: str = "") -> Playlist:
-        return _to_domain_playlist(self._create_spotify_playlist(user_id, name, description))
+        self._check_is_logged_in_user(user_id)
+        return _to_domain_playlist(self._create_spotify_playlist(name, description))
 
     def _combine_playlists(self, playlists: list[SpotifyPlaylist]) -> list[Track]:
         return [track for pl in playlists for track in self.get_tracks_for_playlist_id(pl.id)]
@@ -98,6 +101,11 @@ class SpotifyPlaylistManager:
         ids = [self._name_to_id_map[name] for name in playlist_names if name in self._name_to_id_map]
         return self._combine_playlists_by_id(ids)
 
+    def _check_is_logged_in_user(self, user_id: str) -> None:
+        # Since February 2026 Spotify only lists and creates playlists for the logged-in user
+        if user_id != self.main_user_id:
+            raise ValueError(f"Can only use the playlists of the logged-in user {self.main_user_id}, not {user_id}")
+
     def _find_by_id(self, playlist_id: str) -> SpotifyPlaylist:
         if playlist_id not in self._playlists:
             raise ValueError(f"Playlist with id {playlist_id} not found")
@@ -106,10 +114,8 @@ class SpotifyPlaylistManager:
     def _playlist_exists(self, name: str) -> bool:
         return name in self._name_to_id_map
 
-    def _create_spotify_playlist(self, user_id: str, name: str, description: str) -> SpotifyPlaylist:
-        playlist_dict = self.spotify_client.create_playlist(
-            user_id=user_id, name=name, description=description, public=True
-        )
+    def _create_spotify_playlist(self, name: str, description: str) -> SpotifyPlaylist:
+        playlist_dict = self.spotify_client.create_playlist(name=name, description=description, public=True)
         sp = SpotifyPlaylist.from_spotify_playlist_dict(playlist_dict)
         sp.generated_by_tastebud = True
         self._playlists[sp.id] = sp
@@ -117,5 +123,5 @@ class SpotifyPlaylistManager:
         return sp
 
     def _get_playlists_dict(self) -> dict[str, SpotifyPlaylist]:
-        raw = self.spotify_client.fetch_all_playlists(self.main_user_id)
+        raw = self.spotify_client.fetch_own_playlists()
         return {pl["id"]: SpotifyPlaylist.from_spotify_playlist_dict(pl) for pl in raw}
