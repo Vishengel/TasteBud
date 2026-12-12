@@ -20,6 +20,7 @@ def _require_response(response: dict | None, request_description: str) -> dict:
 class SpotifyClient(Spotify):
     GET_ITEM_LIMIT: ClassVar[int] = 50  # Spotify API allows up to 50 items per get request
     PUT_ITEM_LIMIT: ClassVar[int] = 100  # Spotify API allows up to 100 items per put request
+    SEARCH_LIMIT: ClassVar[int] = 10  # Spotify API allows up to 10 search results since February 2026
 
     def __init__(self, user_id: str | None = None):
         # A user without a token would make spotipy start an interactive browser login, which hangs a server
@@ -37,12 +38,14 @@ class SpotifyClient(Spotify):
     def fetch_playlist(self, playlist_id: str) -> dict:
         return _require_response(self.playlist(playlist_id), f"fetching playlist {playlist_id}")
 
-    def create_playlist(self, user_id: str, name: str, description: str, public: bool) -> dict:
-        playlist_dict = self.user_playlist_create(user=user_id, name=name, public=public, description=description)
-        return _require_response(playlist_dict, f"creating playlist {name} for user {user_id}")
+    def create_playlist(self, name: str, description: str, public: bool) -> dict:
+        # Spotify removed creating a playlist for a given user in February 2026; it is always for the logged-in one
+        playlist_dict = self.current_user_playlist_create(name=name, public=public, description=description)
+        return _require_response(playlist_dict, f"creating playlist {name}")
 
-    def fetch_all_playlists(self, user_id: str) -> list[dict]:
-        return self._fetch_paginated_items(self.user_playlists, user_id, limit=self.GET_ITEM_LIMIT)
+    def fetch_own_playlists(self) -> list[dict]:
+        # Spotify removed listing another user's playlists in February 2026
+        return self._fetch_paginated_items(self.current_user_playlists, limit=self.GET_ITEM_LIMIT)
 
     def fetch_tracks_for_playlist(self, playlist_id: str) -> list[dict]:
         return self._fetch_paginated_items(self.playlist_items, playlist_id, limit=self.GET_ITEM_LIMIT)
@@ -57,13 +60,15 @@ class SpotifyClient(Spotify):
         return _require_response(result, f"fetching {time_range} top tracks")["items"]
 
     def fetch_artist_top_tracks(self, artist_id: str, country: str = "US") -> list[dict]:
-        result = self.artist_top_tracks(artist_id, country=country)
-        return _require_response(result, f"fetching top tracks of artist {artist_id}")["tracks"]
+        # Spotify removed GET /artists/{id}/top-tracks in February 2026; the best matches of a search come closest
+        artist = _require_response(self.artist(artist_id), f"fetching artist {artist_id}")
+        result = self.search(q=f'artist:"{artist["name"]}"', type="track", limit=self.SEARCH_LIMIT, market=country)
+        tracks = _require_response(result, f"searching tracks of artist {artist_id}")["tracks"]["items"]
+        # The search also finds namesakes and features, so keep only tracks by this artist
+        return [track for track in tracks if any(artist["id"] == artist_id for artist in track["artists"])]
 
-    def create_private_playlist_with_tracks(
-        self, user_id: str, name: str, track_uris: list[str], description: str
-    ) -> dict:
-        playlist_dict = self.create_playlist(user_id=user_id, name=name, description=description, public=False)
+    def create_private_playlist_with_tracks(self, name: str, track_uris: list[str], description: str) -> dict:
+        playlist_dict = self.create_playlist(name=name, description=description, public=False)
         self.replace_tracks_in_playlist(playlist_dict["id"], track_uris)
         return playlist_dict
 

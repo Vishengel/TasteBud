@@ -28,7 +28,7 @@ class SpotifyGigPreviewSource:
         # The watermark lets the playlist manager list this playlist under the ones TasteBud made
         full_description = f"{description} {TASTEBUD_PLAYLIST_WATERMARK}"
         playlist_dict = self._client.create_private_playlist_with_tracks(
-            user_id=self.user_id, name=name, track_uris=track_uris, description=full_description
+            name=name, track_uris=track_uris, description=full_description
         )
         return Playlist(
             id=playlist_dict["id"],
