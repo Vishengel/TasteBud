@@ -78,8 +78,7 @@ class SpotifyHistoryBuilder:
             if not tracks_to_fetch:
                 continue
 
-            # Spotify removed fetching several tracks at once in February 2026, so fetch them one by one
-            tracks_data = [self._fetch_one(self.sp_client.track, track_uri) for track_uri in tracks_to_fetch]
+            tracks_data = self._fetch_batch(self.sp_client.tracks, tracks_to_fetch, "tracks")
 
             for track in tracks_data:
                 try:
@@ -112,8 +111,7 @@ class SpotifyHistoryBuilder:
             if not artist_ids_to_fetch:
                 continue
 
-            # Spotify removed fetching several artists at once in February 2026, so fetch them one by one
-            results = [self._fetch_one(self.sp_client.artist, artist_uri) for artist_uri in artist_ids_to_fetch]
+            results = self._fetch_batch(self.sp_client.artists, artist_ids_to_fetch, "artists")
             for artist in results:
                 meta = {"artist": artist["name"], "artist_uri": artist["uri"], "genres": artist["genres"]}
                 cache_key = f"genres|{artist['uri']}"
@@ -126,8 +124,13 @@ class SpotifyHistoryBuilder:
         self.history_df = self.history_df.join(artist_genres_df, on=["artist", "artist_uri"], how="left")
 
     @staticmethod
-    def _fetch_one(fetch_function: Callable[[str], dict | None], uri: str) -> dict:
-        result = fetch_function(uri)
-        if result is None:
-            raise EmptySpotifyResponseError(f"Spotify returned nothing for {uri}")
-        return result
+    def _fetch_batch(fetch_function: Callable[[list[str]], dict | None], uris: list[str], item_type: str) -> list[dict]:
+        # Removed in February 2026, the batch endpoints came back for the Personal tier in December
+        response = fetch_function(uris)
+        if response is None:
+            raise EmptySpotifyResponseError(f"Spotify returned no {item_type} for {uris}")
+        # Spotify puts null in the list for an id it does not know
+        items = [item for item in response[item_type] if item is not None]
+        if len(items) < len(uris):
+            logger.warning("Spotify did not know %d of %d %s", len(uris) - len(items), len(uris), item_type)
+        return items
