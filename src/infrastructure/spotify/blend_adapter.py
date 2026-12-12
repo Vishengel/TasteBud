@@ -58,7 +58,7 @@ class SpotifyAdapter:
 
     def create_playlist(self, user_id: str, name: str, track_uris: list[str], description: str = "") -> Playlist:
         playlist_dict = self._client.create_private_playlist_with_tracks(
-            user_id=user_id, name=name, track_uris=track_uris, description=description
+            name=name, track_uris=track_uris, description=description
         )
         return Playlist(
             id=playlist_dict["id"],

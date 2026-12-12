@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Callable
 from pathlib import Path
 
 from diskcache import Cache
@@ -77,10 +78,8 @@ class SpotifyHistoryBuilder:
             if not tracks_to_fetch:
                 continue
 
-            tracks_response = self.sp_client.tracks(tracks_to_fetch)
-            if tracks_response is None:
-                raise EmptySpotifyResponseError(f"Spotify returned no tracks for {tracks_to_fetch}")
-            tracks_data = tracks_response["tracks"]
+            # Spotify removed fetching several tracks at once in February 2026, so fetch them one by one
+            tracks_data = [self._fetch_one(self.sp_client.track, track_uri) for track_uri in tracks_to_fetch]
 
             for track in tracks_data:
                 try:
@@ -113,10 +112,8 @@ class SpotifyHistoryBuilder:
             if not artist_ids_to_fetch:
                 continue
 
-            artists_response = self.sp_client.artists(artist_ids_to_fetch)
-            if artists_response is None:
-                raise EmptySpotifyResponseError(f"Spotify returned no artists for {artist_ids_to_fetch}")
-            results = artists_response["artists"]
+            # Spotify removed fetching several artists at once in February 2026, so fetch them one by one
+            results = [self._fetch_one(self.sp_client.artist, artist_uri) for artist_uri in artist_ids_to_fetch]
             for artist in results:
                 meta = {"artist": artist["name"], "artist_uri": artist["uri"], "genres": artist["genres"]}
                 cache_key = f"genres|{artist['uri']}"
@@ -127,3 +124,10 @@ class SpotifyHistoryBuilder:
 
         # Join genres back into your history
         self.history_df = self.history_df.join(artist_genres_df, on=["artist", "artist_uri"], how="left")
+
+    @staticmethod
+    def _fetch_one(fetch_function: Callable[[str], dict | None], uri: str) -> dict:
+        result = fetch_function(uri)
+        if result is None:
+            raise EmptySpotifyResponseError(f"Spotify returned nothing for {uri}")
+        return result
