@@ -38,3 +38,20 @@ def test_track_from_dict_reads_uri_from_nested_track():
     actual = SpotifyTrack.from_spotify_track_dict({"track": {"uri": "spotify:track:1"}})
 
     assert actual.uri == "spotify:track:1"
+
+
+def test_playlist_from_dict_reads_items_field_since_february_2026():
+    playlist_dict = _make_playlist_dict("Just vibes")
+    playlist_dict["items"] = {"href": "https://api.spotify.com/v1/playlists/abc/items", "total": 7}
+    del playlist_dict["tracks"]
+
+    playlist = SpotifyPlaylist.from_spotify_playlist_dict(playlist_dict)
+
+    pytest.assume(playlist.n_tracks == 7)
+    pytest.assume(playlist.tracks_url == "https://api.spotify.com/v1/playlists/abc/items")
+
+
+def test_track_from_dict_reads_uri_from_nested_item_since_february_2026():
+    actual = SpotifyTrack.from_spotify_track_dict({"item": {"uri": "spotify:track:2"}})
+
+    assert actual.uri == "spotify:track:2"

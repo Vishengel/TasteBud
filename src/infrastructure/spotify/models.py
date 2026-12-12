@@ -19,14 +19,16 @@ class SpotifyPlaylist(BaseModel):
 
     @classmethod
     def from_spotify_playlist_dict(cls, spotify_playlist_dict: dict[str, Any]):
+        # Spotify renamed "tracks" to "items" in February 2026; accept both
+        items = spotify_playlist_dict.get("items") or spotify_playlist_dict["tracks"]
         return cls(
             name=spotify_playlist_dict["name"],
             href=spotify_playlist_dict["href"],
             external_url=spotify_playlist_dict["external_urls"]["spotify"],
             id=spotify_playlist_dict["id"],
             description=spotify_playlist_dict["description"],
-            tracks_url=spotify_playlist_dict["tracks"]["href"],
-            n_tracks=spotify_playlist_dict["tracks"]["total"],
+            tracks_url=items["href"],
+            n_tracks=items["total"],
             collaborative=spotify_playlist_dict["collaborative"],
             owner_id=spotify_playlist_dict["owner"]["id"],
         )
@@ -46,4 +48,6 @@ class SpotifyTrack(BaseModel):
 
     @classmethod
     def from_spotify_track_dict(cls, spotify_track_dict: dict[str, Any]):
-        return cls(uri=spotify_track_dict["track"]["uri"])
+        # Spotify renamed each playlist entry's "track" to "item" in February 2026; accept both
+        track = spotify_track_dict.get("item") or spotify_track_dict["track"]
+        return cls(uri=track["uri"])
