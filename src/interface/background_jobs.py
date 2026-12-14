@@ -19,8 +19,13 @@ CHECK_INTERVAL_SECONDS: int = 10 * 60  # How often to look for work; each job de
 def _run_due_jobs() -> None:
     database = get_default_database()
     # Listening history first, so smart playlists built from it see the newest plays
-    sync_due_lastfm_accounts(PlayRepository(database), fetch_plays=LastFMClient.from_config().fetch_recent_plays)
-    sync_due_smart_playlists(SmartPlaylistRepository(database), make_provider=make_music_provider)
+    play_repository = PlayRepository(database)
+    sync_due_lastfm_accounts(play_repository, fetch_plays=LastFMClient.from_config().fetch_recent_plays)
+    sync_due_smart_playlists(
+        SmartPlaylistRepository(database),
+        make_provider=make_music_provider,
+        play_repository=play_repository,
+    )
 
 
 async def _run_jobs_forever() -> None:

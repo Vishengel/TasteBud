@@ -9,6 +9,7 @@ from domain.playlists.models import Playlist, TopTracksPeriod
 from domain.smart_playlists.models import SmartPlaylist, SmartPlaylistRules, SourceKind, TrackSource
 from infrastructure.spotify.exceptions import SPOTIFY_REQUEST_ERRORS
 from infrastructure.storage.database import get_default_database
+from infrastructure.storage.play_repository import PlayRepository
 from infrastructure.storage.smart_playlist_repository import SmartPlaylistRepository
 from interface.ui.layout import NiceGUIPage, page_header
 
@@ -26,9 +27,16 @@ def _get_source_key(source: TrackSource) -> str:
     return f"{source.kind}:{source.playlist_id or source.period or ''}"
 
 
-def _build_source_options(playlists: list[Playlist]) -> dict[str, TrackSource]:
+HISTORY_SOURCES: list[TrackSource] = [
+    TrackSource(kind=SourceKind.FORGOTTEN_FAVOURITES, label="Forgotten favourites: loved a year ago, not lately"),
+    TrackSource(kind=SourceKind.NEW_DISCOVERIES, label="New discoveries: first played this month"),
+]
+
+
+def _build_source_options(playlists: list[Playlist], has_listening_history: bool) -> dict[str, TrackSource]:
     sources = [
         TrackSource(kind=SourceKind.SAVED_TRACKS, label="Liked Songs"),
+        *(HISTORY_SOURCES if has_listening_history else []),
         *[
             TrackSource(kind=SourceKind.TOP_TRACKS, label=label, period=period)
             for period, label in TOP_TRACKS_LABELS.items()
@@ -41,6 +49,10 @@ def _build_source_options(playlists: list[Playlist]) -> dict[str, TrackSource]:
         ],
     ]
     return {_get_source_key(source): source for source in sources}
+
+
+def _count_tracks(n_tracks: int | None) -> str:
+    return f"{n_tracks} track" if n_tracks == 1 else f"{n_tracks} tracks"
 
 
 def _describe_rules(rules: SmartPlaylistRules) -> str:
@@ -56,12 +68,17 @@ def _describe_sync(smart_playlist: SmartPlaylist) -> str:
     synced_at_text = smart_playlist.last_synced_at.astimezone().strftime("%d %b %H:%M")
     if smart_playlist.last_sync_error:
         return f"Sync failed at {synced_at_text}"
-    return f"{smart_playlist.n_tracks} tracks, synced {synced_at_text}"
+    return f"{_count_tracks(smart_playlist.n_tracks)}, synced {synced_at_text}"
 
 
 class SmartPlaylistsPage(NiceGUIPage):
-    def __init__(self, repository: SmartPlaylistRepository | None = None):
+    def __init__(
+        self,
+        repository: SmartPlaylistRepository | None = None,
+        play_repository: PlayRepository | None = None,
+    ):
         self.repository = repository or SmartPlaylistRepository(get_default_database())
+        self.play_repository = play_repository or PlayRepository(get_default_database())
         self.user_id: str = ""
         self.provider: MusicProvider | None = None
         self.source_options: dict[str, TrackSource] = {}
@@ -89,7 +106,8 @@ class SmartPlaylistsPage(NiceGUIPage):
             logger.error("Loading playlists for %s failed: %s", self.user_id, e)
             ui.notify(f"Spotify did not answer: {e}", type="negative")
             playlists = []
-        self.source_options = _build_source_options(playlists)
+        has_listening_history = bool(self.play_repository.count_plays(self.user_id))
+        self.source_options = _build_source_options(playlists, has_listening_history=has_listening_history)
         self.smart_playlist_list.refresh()
 
     async def sync_now(self, smart_playlist: SmartPlaylist) -> None:
@@ -98,8 +116,14 @@ class SmartPlaylistsPage(NiceGUIPage):
         self.busy_smart_playlist_ids.add(smart_playlist.id)
         self.smart_playlist_list.refresh()
         try:
-            synced = await run.io_bound(sync_smart_playlist, smart_playlist, self.provider, self.repository)
-            ui.notify(f"Synced {synced.name}: {synced.n_tracks} tracks", type="positive")
+            synced = await run.io_bound(
+                sync_smart_playlist,
+                smart_playlist,
+                self.provider,
+                self.repository,
+                self.play_repository,
+            )
+            ui.notify(f"Synced {synced.name}: {_count_tracks(synced.n_tracks)}", type="positive")
         except SPOTIFY_REQUEST_ERRORS as e:
             logger.error("Syncing smart playlist %s failed: %s", smart_playlist.name, e)
             ui.notify(f"Sync failed: {e}", type="negative")
@@ -241,7 +265,8 @@ class SmartPlaylistsPage(NiceGUIPage):
             with ui.column().classes("gap-0"):
                 page_header(
                     "Smart playlists",
-                    "Playlists that fill themselves from your playlists, Liked Songs and top tracks. "
+                    "Playlists that fill themselves from your playlists, Liked Songs, top tracks and listening "
+                    "history. "
                     "TasteBud refreshes them every few hours.",
                 )
             with ui.column().classes("tb-card w-full p-5 gap-4"):

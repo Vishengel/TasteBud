@@ -8,6 +8,7 @@ from domain.exceptions import AccountNotConnectedError
 from domain.smart_playlists.models import SmartPlaylist
 from infrastructure.spotify.config import TASTEBUD_PLAYLIST_WATERMARK
 from infrastructure.spotify.exceptions import SPOTIFY_REQUEST_ERRORS
+from infrastructure.storage.play_repository import PlayRepository
 from infrastructure.storage.smart_playlist_repository import SmartPlaylistRepository
 
 logger = logging.getLogger(__name__)
@@ -34,12 +35,13 @@ def sync_smart_playlist(
     smart_playlist: SmartPlaylist,
     provider: MusicProvider,
     repository: SmartPlaylistRepository,
+    play_repository: PlayRepository | None = None,
     now: datetime | None = None,
 ) -> SmartPlaylist:
     """Overwrite the smart playlist's Spotify playlist with the tracks its sources and rules give now."""
     assert smart_playlist.id is not None, "Save a smart playlist before syncing it"
     synced_at = now or datetime.now(UTC)
-    tracks = build_smart_playlist_tracks(smart_playlist, provider)
+    tracks = build_smart_playlist_tracks(smart_playlist, provider, play_repository=play_repository, now=synced_at)
     target_playlist_id = _get_or_create_target_playlist_id(smart_playlist, provider)
     provider.replace_playlist_tracks(target_playlist_id, [track.uri for track in tracks])
     repository.record_sync(
@@ -59,6 +61,7 @@ def is_sync_due(smart_playlist: SmartPlaylist, now: datetime) -> bool:
 def sync_due_smart_playlists(
     repository: SmartPlaylistRepository,
     make_provider: Callable[[str], MusicProvider],
+    play_repository: PlayRepository | None = None,
     now: datetime | None = None,
 ) -> None:
     now = now or datetime.now(UTC)
@@ -72,7 +75,8 @@ def sync_due_smart_playlists(
         try:
             if smart_playlist.user_id not in providers:
                 providers[smart_playlist.user_id] = make_provider(smart_playlist.user_id)
-            sync_smart_playlist(smart_playlist, providers[smart_playlist.user_id], repository, now=now)
+            provider = providers[smart_playlist.user_id]
+            sync_smart_playlist(smart_playlist, provider, repository, play_repository=play_repository, now=now)
         except SYNC_ERRORS as e:
             logger.warning("Syncing smart playlist %s failed: %s", smart_playlist.name, e)
             repository.record_sync(

@@ -52,6 +52,15 @@ MIGRATIONS: list[str] = [
         last_synced_at TEXT  -- ISO 8601 in UTC
     );
     """,
+    """
+    CREATE TABLE spotify_track_matches (
+        artist_key TEXT NOT NULL,
+        track_key TEXT NOT NULL,
+        spotify_track_uri TEXT,  -- NULL when Spotify had no match
+        matched_at TEXT NOT NULL,  -- ISO 8601 in UTC
+        PRIMARY KEY (artist_key, track_key)
+    );
+    """,
 ]
 
 
