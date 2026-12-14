@@ -1,6 +1,7 @@
 from typing import Protocol
 
 from domain.playlists.models import Playlist, TopTracksPeriod, Track
+from infrastructure.spotify.exceptions import SPOTIFY_REQUEST_ERRORS
 from infrastructure.spotify.music_provider import SpotifyMusicProvider
 
 
@@ -27,3 +28,7 @@ class MusicProvider(Protocol):
 def make_music_provider(user_id: str) -> MusicProvider:
     # Only Spotify for now; the music package's registry takes over here once TasteBud migrates to it
     return SpotifyMusicProvider.from_user_id(user_id)
+
+
+# What a provider call can raise when the service or the network fails
+PROVIDER_REQUEST_ERRORS: tuple[type[Exception], ...] = SPOTIFY_REQUEST_ERRORS

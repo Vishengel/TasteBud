@@ -2,15 +2,12 @@ import logging
 
 from nicegui import run, ui
 
-from application.music_provider import MusicProvider, make_music_provider
+from application.music_provider import PROVIDER_REQUEST_ERRORS, MusicProvider, make_music_provider
 from application.smart_playlists.sync import sync_smart_playlist
+from application.storage import make_play_repository, make_smart_playlist_repository
 from domain.exceptions import AccountNotConnectedError
 from domain.playlists.models import Playlist, TopTracksPeriod
 from domain.smart_playlists.models import SmartPlaylist, SmartPlaylistRules, SourceKind, TrackSource
-from infrastructure.spotify.exceptions import SPOTIFY_REQUEST_ERRORS
-from infrastructure.storage.database import get_default_database
-from infrastructure.storage.play_repository import PlayRepository
-from infrastructure.storage.smart_playlist_repository import SmartPlaylistRepository
 from interface.ui.layout import NiceGUIPage, page_header
 
 logger = logging.getLogger(__name__)
@@ -72,13 +69,9 @@ def _describe_sync(smart_playlist: SmartPlaylist) -> str:
 
 
 class SmartPlaylistsPage(NiceGUIPage):
-    def __init__(
-        self,
-        repository: SmartPlaylistRepository | None = None,
-        play_repository: PlayRepository | None = None,
-    ):
-        self.repository = repository or SmartPlaylistRepository(get_default_database())
-        self.play_repository = play_repository or PlayRepository(get_default_database())
+    def __init__(self):
+        self.repository = make_smart_playlist_repository()
+        self.play_repository = make_play_repository()
         self.user_id: str = ""
         self.provider: MusicProvider | None = None
         self.source_options: dict[str, TrackSource] = {}
@@ -102,7 +95,7 @@ class SmartPlaylistsPage(NiceGUIPage):
                 f'"{self.user_id}" has not connected Spotify yet. Connect via the Connect tab first.', type="warning"
             )
             playlists = []
-        except SPOTIFY_REQUEST_ERRORS as e:
+        except PROVIDER_REQUEST_ERRORS as e:
             logger.error("Loading playlists for %s failed: %s", self.user_id, e)
             ui.notify(f"Spotify did not answer: {e}", type="negative")
             playlists = []
@@ -124,7 +117,7 @@ class SmartPlaylistsPage(NiceGUIPage):
                 self.play_repository,
             )
             ui.notify(f"Synced {synced.name}: {_count_tracks(synced.n_tracks)}", type="positive")
-        except SPOTIFY_REQUEST_ERRORS as e:
+        except PROVIDER_REQUEST_ERRORS as e:
             logger.error("Syncing smart playlist %s failed: %s", smart_playlist.name, e)
             ui.notify(f"Sync failed: {e}", type="negative")
         finally:

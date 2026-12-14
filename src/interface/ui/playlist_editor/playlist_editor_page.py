@@ -3,18 +3,17 @@ from collections.abc import Callable
 
 from nicegui import run, ui
 
-from application.music_provider import MusicProvider, make_music_provider
+from application.music_provider import PROVIDER_REQUEST_ERRORS, MusicProvider, make_music_provider
 from application.playlist_editor import PlaylistChangedError, PlaylistEditor, PlaylistHasLocalTracksError
 from domain.exceptions import AccountNotConnectedError
 from domain.playlists.edits import SortKey, remove_positions, select_positions, sort_tracks
 from domain.playlists.models import Playlist, Track
 from domain.smart_playlists.rules import deduplicate_tracks
-from infrastructure.spotify.exceptions import SPOTIFY_REQUEST_ERRORS
 from interface.ui.layout import NiceGUIPage, page_header
 
 logger = logging.getLogger(__name__)
 
-EDIT_ERRORS: tuple[type[Exception], ...] = (PlaylistChangedError, PlaylistHasLocalTracksError, *SPOTIFY_REQUEST_ERRORS)
+EDIT_ERRORS: tuple[type[Exception], ...] = (PlaylistChangedError, PlaylistHasLocalTracksError, *PROVIDER_REQUEST_ERRORS)
 TRACK_COLUMNS: list[dict] = [
     {"name": "number", "label": "#", "field": "number", "align": "left"},
     {"name": "name", "label": "Title", "field": "name", "align": "left", "sortable": True},
@@ -91,7 +90,7 @@ class PlaylistEditorPage(NiceGUIPage):
                 ui.notify(
                     f'"{self.user_id}" has not connected Spotify yet. Connect via the Connect tab.', type="warning"
                 )
-            except SPOTIFY_REQUEST_ERRORS as e:
+            except PROVIDER_REQUEST_ERRORS as e:
                 logger.error("Loading playlists for %s failed: %s", self.user_id, e)
                 ui.notify(f"Spotify did not answer: {e}", type="negative")
         options = {playlist_id: playlist.name for playlist_id, playlist in self.playlists.items()}
@@ -106,7 +105,7 @@ class PlaylistEditorPage(NiceGUIPage):
         if playlist_id and self.provider:
             try:
                 self.tracks = await run.io_bound(self.provider.fetch_playlist_tracks, playlist_id)
-            except SPOTIFY_REQUEST_ERRORS as e:
+            except PROVIDER_REQUEST_ERRORS as e:
                 ui.notify(f"Could not load the playlist: {e}", type="negative")
             if self.playlists[playlist_id].generated_by_tastebud:
                 ui.notify("TasteBud made this playlist. If it is a smart playlist, its next sync undoes your edits.")
@@ -175,7 +174,7 @@ class PlaylistEditorPage(NiceGUIPage):
         target_name = self.playlists[self.target_playlist_id].name
         try:
             await run.io_bound(PlaylistEditor(self.provider).copy_tracks, self.target_playlist_id, selected_tracks)
-        except SPOTIFY_REQUEST_ERRORS as e:
+        except PROVIDER_REQUEST_ERRORS as e:
             ui.notify(f"Copying failed: {e}", type="negative")
             return
         ui.notify(f"Copied {len(selected_tracks)} tracks to {target_name}", type="positive")
