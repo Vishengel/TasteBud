@@ -10,6 +10,7 @@ NAV_LINKS = [
     ("/event-scanner", "Events"),
     ("/playlist-manager", "Playlists"),
     ("/smart-playlists", "Smart playlists"),
+    ("/playlist-editor", "Editor"),
     ("/blend", "Blend"),
     ("/login", "Connect"),
 ]

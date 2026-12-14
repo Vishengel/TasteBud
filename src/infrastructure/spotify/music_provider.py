@@ -91,3 +91,6 @@ class SpotifyMusicProvider:
 
     def replace_playlist_tracks(self, playlist_id: str, track_uris: list[str]) -> None:
         self.spotify_client.replace_tracks_in_playlist(playlist_id, track_uris)
+
+    def add_playlist_tracks(self, playlist_id: str, track_uris: list[str]) -> None:
+        self.spotify_client.add_tracks_to_playlist(playlist_id, track_uris)
