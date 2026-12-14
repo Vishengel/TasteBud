@@ -31,6 +31,7 @@ class FakeMusicProvider:
         self.top_tracks = top_tracks or {}
         self.search_results = search_results or {}
         self.searches: list[tuple[str, str]] = []
+        self.n_created_playlists = 0
 
     def fetch_playlists(self) -> list[Playlist]:
         return [
@@ -52,7 +53,8 @@ class FakeMusicProvider:
         return self.search_results.get((artist_name, track_name))
 
     def create_playlist(self, name: str, description: str) -> Playlist:
-        playlist_id = f"created-{len(self.playlists) + 1}"
+        self.n_created_playlists += 1
+        playlist_id = f"created-{self.n_created_playlists}"
         self.playlists[playlist_id] = make_playlist(playlist_id, name=f"{name} ({description})")
         self.playlist_tracks[playlist_id] = []
         return self.playlists[playlist_id]
