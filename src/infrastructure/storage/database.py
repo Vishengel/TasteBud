@@ -2,6 +2,7 @@ import logging
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
+from functools import cache
 from pathlib import Path
 
 from common.config import BaseConfig
@@ -62,3 +63,9 @@ class Database:
             logger.info("Migrating database %s to schema version %s", self.path, version)
             with self.connect() as connection:
                 connection.executescript(f"BEGIN; {migration}; PRAGMA user_version = {version}; COMMIT;")
+
+
+@cache
+def get_default_database() -> Database:
+    # One instance per process, so the migrations run once
+    return Database()

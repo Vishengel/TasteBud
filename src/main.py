@@ -7,6 +7,8 @@ from starlette.responses import RedirectResponse
 import interface.event_scanner_main
 import interface.playlist_manager_main
 import interface.blend_main
+import interface.smart_playlists_main
+import interface.background_jobs
 import interface.login_main  # noqa: F401
 
 # isort: on

@@ -9,6 +9,7 @@ STATIC_URL = "/tastebud-static"
 NAV_LINKS = [
     ("/event-scanner", "Events"),
     ("/playlist-manager", "Playlists"),
+    ("/smart-playlists", "Smart playlists"),
     ("/blend", "Blend"),
     ("/login", "Connect"),
 ]
