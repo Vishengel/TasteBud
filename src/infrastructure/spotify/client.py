@@ -52,6 +52,9 @@ class SpotifyClient(Spotify):
 
     def replace_tracks_in_playlist(self, playlist_id: str, track_uris: list[str]):
         self.playlist_replace_items(playlist_id, [])
+        self.add_tracks_to_playlist(playlist_id, track_uris)
+
+    def add_tracks_to_playlist(self, playlist_id: str, track_uris: list[str]):
         for chunk in chunk_generator(iterable=track_uris, n=self.PUT_ITEM_LIMIT):
             self.playlist_add_items(playlist_id, chunk)
 

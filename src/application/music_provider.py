@@ -21,6 +21,8 @@ class MusicProvider(Protocol):
 
     def replace_playlist_tracks(self, playlist_id: str, track_uris: list[str]) -> None: ...
 
+    def add_playlist_tracks(self, playlist_id: str, track_uris: list[str]) -> None: ...
+
 
 def make_music_provider(user_id: str) -> MusicProvider:
     # Only Spotify for now; the music package's registry takes over here once TasteBud migrates to it

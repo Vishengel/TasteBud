@@ -61,3 +61,6 @@ class FakeMusicProvider:
 
     def replace_playlist_tracks(self, playlist_id: str, track_uris: list[str]) -> None:
         self.playlist_tracks[playlist_id] = [Track(uri=uri) for uri in track_uris]
+
+    def add_playlist_tracks(self, playlist_id: str, track_uris: list[str]) -> None:
+        self.playlist_tracks[playlist_id] += [Track(uri=uri) for uri in track_uris]
