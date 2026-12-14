@@ -6,6 +6,9 @@ from datetime import datetime
 from domain.listening_history.models import Play, PlaySource
 from infrastructure.storage.database import Database
 
+# Shorter plays don't count, the same threshold LastFM uses for a scrobble; LastFM plays have no length
+MIN_MS_PLAYED: int = 30_000
+
 
 def _format_timestamp(timestamp: datetime) -> str:
     return timestamp.isoformat()
@@ -24,6 +27,19 @@ def _row_to_play(row: sqlite3.Row) -> Play:
         skipped=None if row["skipped"] is None else bool(row["skipped"]),
         id=row["id"],
     )
+
+
+@dataclass(frozen=True)
+class PlayedTrack:
+    artist_name: str
+    track_name: str
+    n_plays: int
+    spotify_track_uri: str | None
+
+
+@dataclass(frozen=True)
+class SpotifyTrackMatch:
+    spotify_track_uri: str | None  # None when Spotify had no match
 
 
 @dataclass(frozen=True)
@@ -131,4 +147,101 @@ class PlayRepository:
             connection.execute(
                 "UPDATE lastfm_accounts SET last_synced_at = ? WHERE user_id = ?",
                 (_format_timestamp(synced_at), user_id),
+            )
+
+    def get_most_played_tracks(
+        self,
+        user_id: str,
+        start: datetime,
+        end: datetime,
+        min_plays: int,
+        limit: int,
+        not_played_since: datetime | None = None,
+        first_played_since: datetime | None = None,
+    ) -> list[PlayedTrack]:
+        """
+        Tracks played at least min_plays times between start and end, most played first.
+
+        :param not_played_since: Leave out tracks played at or after this moment.
+        :param first_played_since: Only keep tracks whose first play ever is at or after this moment.
+        """
+        far_future = "9999-12-31T00:00:00+00:00"
+        with self.database.connect() as connection:
+            rows = connection.execute(
+                """
+                WITH in_period AS (
+                    SELECT artist_key, track_key, MAX(artist_name) AS artist_name, MAX(track_name) AS track_name,
+                           COUNT(*) AS n_plays, MAX(spotify_track_uri) AS spotify_track_uri
+                    FROM plays
+                    WHERE user_id = :user_id AND played_at >= :start AND played_at < :end
+                      AND (ms_played IS NULL OR ms_played >= :min_ms_played)
+                    GROUP BY artist_key, track_key
+                    HAVING COUNT(*) >= :min_plays
+                ),
+                per_track AS (
+                    SELECT artist_key, track_key, MIN(played_at) AS first_played_at, MAX(played_at) AS last_played_at
+                    FROM plays
+                    WHERE user_id = :user_id
+                    GROUP BY artist_key, track_key
+                )
+                SELECT in_period.*
+                FROM in_period JOIN per_track USING (artist_key, track_key)
+                WHERE per_track.last_played_at < :not_played_since
+                  AND per_track.first_played_at >= :first_played_since
+                ORDER BY in_period.n_plays DESC, in_period.artist_key, in_period.track_key
+                LIMIT :limit
+                """,
+                {
+                    "user_id": user_id,
+                    "start": _format_timestamp(start),
+                    "end": _format_timestamp(end),
+                    "min_ms_played": MIN_MS_PLAYED,
+                    "min_plays": min_plays,
+                    "not_played_since": _format_timestamp(not_played_since) if not_played_since else far_future,
+                    "first_played_since": _format_timestamp(first_played_since) if first_played_since else "",
+                    "limit": limit,
+                },
+            ).fetchall()
+        return [
+            PlayedTrack(
+                artist_name=row["artist_name"],
+                track_name=row["track_name"],
+                n_plays=row["n_plays"],
+                spotify_track_uri=row["spotify_track_uri"],
+            )
+            for row in rows
+        ]
+
+    def get_spotify_track_match(
+        self,
+        artist_key: str,
+        track_key: str,
+        no_match_retry_after: datetime,
+    ) -> SpotifyTrackMatch | None:
+        """Get the cached Spotify search result for a track, or None to search again. Old misses count as none."""
+        with self.database.connect() as connection:
+            row = connection.execute(
+                """
+                SELECT spotify_track_uri, matched_at FROM spotify_track_matches
+                WHERE artist_key = ? AND track_key = ?
+                """,
+                (artist_key, track_key),
+            ).fetchone()
+        if row is None:
+            return None
+        if row["spotify_track_uri"] is None and row["matched_at"] < _format_timestamp(no_match_retry_after):
+            return None
+        return SpotifyTrackMatch(spotify_track_uri=row["spotify_track_uri"])
+
+    def save_spotify_track_match(
+        self,
+        artist_key: str,
+        track_key: str,
+        spotify_track_uri: str | None,
+        matched_at: datetime,
+    ) -> None:
+        with self.database.connect() as connection:
+            connection.execute(
+                "INSERT OR REPLACE INTO spotify_track_matches VALUES (?, ?, ?, ?)",
+                (artist_key, track_key, spotify_track_uri, _format_timestamp(matched_at)),
             )

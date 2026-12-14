@@ -63,7 +63,6 @@ another player.
 
 - After this update, everyone has to connect Spotify once more on the Connect page: smart playlists and the editor
   need permission to read private playlists. Until then their smart playlists show "not connected".
-
 - Spotify logins and the LastFM, Podiuminfo and geocoding caches live in the `tastebud_tastebud-cache` volume. They
   survive updates and reboots; only `docker compose down -v` deletes them.
 - The image is built for arm64, so the Pi needs a 64-bit OS (`uname -m` prints `aarch64`).

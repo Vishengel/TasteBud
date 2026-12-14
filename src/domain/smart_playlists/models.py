@@ -11,6 +11,8 @@ class SourceKind(StrEnum):
     PLAYLIST = "playlist"
     SAVED_TRACKS = "saved_tracks"
     TOP_TRACKS = "top_tracks"
+    FORGOTTEN_FAVOURITES = "forgotten_favourites"  # From the listening history
+    NEW_DISCOVERIES = "new_discoveries"  # From the listening history
 
 
 class TrackSource(BaseModel):
