@@ -3,9 +3,12 @@ import logging
 
 from nicegui import app, background_tasks, run
 
+from application.listening_history.lastfm_sync import sync_due_lastfm_accounts
 from application.music_provider import make_music_provider
 from application.smart_playlists.sync import sync_due_smart_playlists
+from infrastructure.lastfm.client import LastFMClient
 from infrastructure.storage.database import get_default_database
+from infrastructure.storage.play_repository import PlayRepository
 from infrastructure.storage.smart_playlist_repository import SmartPlaylistRepository
 
 logger = logging.getLogger(__name__)
@@ -14,7 +17,10 @@ CHECK_INTERVAL_SECONDS: int = 10 * 60  # How often to look for work; each job de
 
 
 def _run_due_jobs() -> None:
-    sync_due_smart_playlists(SmartPlaylistRepository(get_default_database()), make_provider=make_music_provider)
+    database = get_default_database()
+    # Listening history first, so smart playlists built from it see the newest plays
+    sync_due_lastfm_accounts(PlayRepository(database), fetch_plays=LastFMClient.from_config().fetch_recent_plays)
+    sync_due_smart_playlists(SmartPlaylistRepository(database), make_provider=make_music_provider)
 
 
 async def _run_jobs_forever() -> None:
