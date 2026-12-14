@@ -1,4 +1,6 @@
 import logging
+from collections.abc import Iterator
+from datetime import UTC, datetime
 from enum import Enum
 from functools import cached_property
 
@@ -19,6 +21,7 @@ from pylast import (
 )
 
 from domain.events.models import Artist
+from domain.listening_history.models import Play, PlaySource
 from infrastructure.lastfm.config import CONFIG
 
 logger = logging.getLogger(__name__)
@@ -90,6 +93,26 @@ class LastFMClient:
 
         items = user.get_top_artists(period=period.value, limit=limit)
         return [Artist(name=top_item.item.name, playcount=top_item.weight) for top_item in items]
+
+    def fetch_recent_plays(self, lastfm_username: str, user_id: str, since: datetime | None) -> Iterator[Play]:
+        """Yield a user's scrobbles after since, or all of them, newest first. Plays belong to TasteBud's user_id."""
+        user = self.network.get_user(username=lastfm_username)
+        time_from = int(since.timestamp()) + 1 if since else None
+        # Limit 0 pages through everything; not cacheable, since the full history is read only once
+        played_tracks = user.get_recent_tracks(limit=0, cacheable=False, time_from=time_from, stream=True)
+        for played_track in played_tracks:
+            artist_name, track_name = played_track.track.artist.name, played_track.track.title
+            if not played_track.timestamp or not artist_name or not track_name:
+                logger.warning("Skipping LastFM scrobble without time, artist or title: %s", played_track)
+                continue
+            yield Play(
+                user_id=user_id,
+                played_at=datetime.fromtimestamp(int(played_track.timestamp), tz=UTC),
+                artist_name=artist_name,
+                track_name=track_name,
+                source=PlaySource.LASTFM,
+                album_name=played_track.album,
+            )
 
     @classmethod
     def from_config(cls, config: BaseSettings = CONFIG) -> "LastFMClient":

@@ -45,6 +45,13 @@ MIGRATIONS: list[str] = [
     CREATE INDEX plays_user_played_at ON plays (user_id, played_at);
     CREATE INDEX plays_user_track ON plays (user_id, artist_key, track_key);
     """,
+    """
+    CREATE TABLE lastfm_accounts (
+        user_id TEXT PRIMARY KEY,
+        lastfm_username TEXT NOT NULL,
+        last_synced_at TEXT  -- ISO 8601 in UTC
+    );
+    """,
 ]
 
 

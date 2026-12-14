@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
 
@@ -21,6 +21,7 @@ class Play:
     spotify_track_uri: str | None = None
     ms_played: int | None = None  # Only known for Spotify plays
     skipped: bool | None = None
+    id: int | None = field(default=None, compare=False)  # Set by the database
 
     def __post_init__(self):
         if self.played_at.tzinfo is None:
