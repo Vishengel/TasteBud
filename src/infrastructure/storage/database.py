@@ -11,7 +11,21 @@ logger = logging.getLogger(__name__)
 DEFAULT_DATABASE_PATH: Path = BaseConfig.data_dir / "tastebud.sqlite3"
 
 # Each entry upgrades the schema by one version; append new ones, never edit one that has shipped
-MIGRATIONS: list[str] = []
+MIGRATIONS: list[str] = [
+    """
+    CREATE TABLE smart_playlists (
+        id INTEGER PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        definition TEXT NOT NULL,  -- Sources and rules as JSON
+        target_playlist_id TEXT,
+        last_synced_at TEXT,  -- ISO 8601 in UTC
+        last_sync_error TEXT,
+        n_tracks INTEGER
+    );
+    CREATE INDEX smart_playlists_user_id ON smart_playlists (user_id);
+    """,
+]
 
 
 class Database:
