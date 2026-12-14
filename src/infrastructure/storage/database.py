@@ -1,0 +1,50 @@
+import logging
+import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+
+from common.config import BaseConfig
+
+logger = logging.getLogger(__name__)
+
+DEFAULT_DATABASE_PATH: Path = BaseConfig.data_dir / "tastebud.sqlite3"
+
+# Each entry upgrades the schema by one version; append new ones, never edit one that has shipped
+MIGRATIONS: list[str] = []
+
+
+class Database:
+    """SQLite database on disk. Opens a connection per unit of work, so it is safe to use from worker threads."""
+
+    def __init__(self, path: Path = DEFAULT_DATABASE_PATH, migrations: list[str] | None = None):
+        self.path = path
+        self.migrations = MIGRATIONS if migrations is None else migrations
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._migrate()
+
+    @contextmanager
+    def connect(self) -> Iterator[sqlite3.Connection]:
+        connection = sqlite3.connect(self.path, timeout=30)
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA foreign_keys = ON")
+        try:
+            with connection:
+                yield connection
+        finally:
+            connection.close()
+
+    @property
+    def schema_version(self) -> int:
+        with self.connect() as connection:
+            return connection.execute("PRAGMA user_version").fetchone()[0]
+
+    def _migrate(self) -> None:
+        with self.connect() as connection:
+            # WAL lets the background jobs write while a page reads
+            connection.execute("PRAGMA journal_mode = WAL")
+        current_version = self.schema_version
+        for version, migration in enumerate(self.migrations[current_version:], start=current_version + 1):
+            logger.info("Migrating database %s to schema version %s", self.path, version)
+            with self.connect() as connection:
+                connection.executescript(f"BEGIN; {migration}; PRAGMA user_version = {version}; COMMIT;")

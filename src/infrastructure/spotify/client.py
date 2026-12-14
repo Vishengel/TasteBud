@@ -55,6 +55,9 @@ class SpotifyClient(Spotify):
         for chunk in chunk_generator(iterable=track_uris, n=self.PUT_ITEM_LIMIT):
             self.playlist_add_items(playlist_id, chunk)
 
+    def fetch_saved_tracks(self) -> list[dict]:
+        return self._fetch_paginated_items(self.current_user_saved_tracks, limit=self.GET_ITEM_LIMIT)
+
     def fetch_top_tracks(self, time_range: TimeRange, limit: int = 50) -> list[dict]:
         result = self.current_user_top_tracks(limit=limit, time_range=time_range)
         return _require_response(result, f"fetching {time_range} top tracks")["items"]
@@ -71,6 +74,10 @@ class SpotifyClient(Spotify):
         playlist_dict = self.create_playlist(name=name, description=description, public=False)
         self.replace_tracks_in_playlist(playlist_dict["id"], track_uris)
         return playlist_dict
+
+    def search_tracks(self, artist_name: str, track_name: str) -> list[dict]:
+        result = self.search(q=f'track:"{track_name}" artist:"{artist_name}"', type="track", limit=self.SEARCH_LIMIT)
+        return _require_response(result, f"searching track {artist_name} - {track_name}")["tracks"]["items"]
 
     def search_artists(self, artist_name: str, limit: int = 5) -> list[dict]:
         result = self.search(q=f'artist:"{artist_name}"', type="artist", limit=limit)
