@@ -26,6 +26,25 @@ MIGRATIONS: list[str] = [
     );
     CREATE INDEX smart_playlists_user_id ON smart_playlists (user_id);
     """,
+    """
+    CREATE TABLE plays (
+        id INTEGER PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        played_at TEXT NOT NULL,  -- Start of the play, ISO 8601 in UTC without fractions, so text order is time order
+        artist_name TEXT NOT NULL,
+        track_name TEXT NOT NULL,
+        artist_key TEXT NOT NULL,  -- Normalized names, to match plays from different sources
+        track_key TEXT NOT NULL,
+        source TEXT NOT NULL,
+        album_name TEXT,
+        spotify_track_uri TEXT,
+        ms_played INTEGER,
+        skipped INTEGER
+    );
+    CREATE UNIQUE INDEX plays_unique ON plays (user_id, source, played_at, artist_key, track_key);
+    CREATE INDEX plays_user_played_at ON plays (user_id, played_at);
+    CREATE INDEX plays_user_track ON plays (user_id, artist_key, track_key);
+    """,
 ]
 
 
