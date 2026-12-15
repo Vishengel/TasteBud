@@ -13,7 +13,7 @@ HISTORY_SOURCES: list[TrackSource] = [
 
 
 def get_source_options(playlists: list[Playlist], has_listening_history: bool) -> list[TrackSource]:
-    """The sources a user can pick for a smart playlist, in the order to show them."""
+    """Get the sources a user can pick for a smart playlist, in the order to show them."""
     return [
         TrackSource(kind=SourceKind.SAVED_TRACKS, label="Liked Songs"),
         *(HISTORY_SOURCES if has_listening_history else []),
