@@ -4,13 +4,14 @@ The visual and interaction rules for the TasteBud React frontend (tickets 118-12
 Chosen by Jelle on 2026-12-15 (ticket 117) from the mockups on the design canvas:
 https://claude.ai/artifact/FZDUhB16ZBMUJscaiHSGkz. The reference screens are
 "C with B's recipe" (4), "scrolled" (5), "Menu as a sheet" (7) and
-"Flat tab bar, like Spotify" (9). Product context is in `PRODUCT.md`.
+"Flat tab bar, like Spotify" (9) and "Album covers, initials as badge" (10). Product context is in `PRODUCT.md`.
 
 ## Direction: Sleeve colour
 
 Dark, roomy and friendly. Each playlist takes its colour from its cover, the way
 a record sleeve sets the mood. Big round touch targets for one thumb and short
-sessions. People are visible: every track shows who brought it in.
+sessions. People are visible: every track shows who brought it in, as a small badge
+on its album cover.
 
 ## Colour
 
@@ -29,7 +30,7 @@ sessions. People are visible: every track shows who brought it in.
   the selection bar) and the track that is playing. Never decoration.
 - The header colour comes from the cover. Darken it until `text` on it passes 4.5:1;
   fall back to `sleeve`.
-- Friend colours (the initials chips): pink `#F5A3B5`, yellow `#F2D27A`, green
+- Friend colours (the initials badges): pink `#F5A3B5`, yellow `#F2D27A`, green
   `#8FC9AE`, then more of like lightness. Sources that are not a person (Discover
   Weekly, Liked Songs) use `raised-strong` with `text`.
 - All text meets WCAG AA (4.5:1, 3:1 from 24 px).
@@ -68,9 +69,10 @@ From top to bottom:
 2. **Recipe row**: the smart playlist's rule chain collapsed to one line
    ("3 sources, no doubles, max 50, shuffle") with source dots, beside a round accent
    Sync button. Tapping the row expands the steps; tapping a step edits just that step.
-3. **Track list**: initials chip of who added it, title, artist, a now-playing marker,
-   and a `⋯` button per track.
-4. **Mini player** above the tab bar: what is playing, on which device, pause.
+3. **Track list**: album cover (48 px, radius 8 px) with a 22 px initials badge on its
+   bottom-right corner for who added it (ringed in `ground`), then title, artist, a
+   now-playing marker, and a `⋯` button per track.
+4. **Mini player** above the tab bar: album cover, what is playing, on which device, pause.
 5. **Tab bar**: flat, full width, icon plus small label, no background shape.
 
 When the list scrolls, the header collapses into one bar: back, small cover, title,
