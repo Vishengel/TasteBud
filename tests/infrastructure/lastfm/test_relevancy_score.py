@@ -114,3 +114,14 @@ def test_event_by_similar_artist_names_the_top_artists_it_resembles(loaded_score
 
 def test_event_by_a_top_artist_is_not_also_a_discovery(loaded_scorer: LastFMRelevancyScore):
     assert loaded_scorer.get_similar_top_artist_names(_make_event(["Sunn O)))"])) == []
+
+
+def test_load_top_artists_loads_once_per_username_and_period(lastfm_client: FakeLastFMClient):
+    scorer = LastFMRelevancyScore(lastfm_client=lastfm_client)
+    scorer.username = "alice"
+
+    asyncio.run(scorer.load_top_artists())
+    asyncio.run(scorer.load_top_artists())
+
+    pytest.assume(scorer.artists_loaded)
+    pytest.assume(len(lastfm_client.requests) == 1)

@@ -15,12 +15,23 @@ import interface.login_main  # noqa: F401
 # isort: on
 from interface.api.blend.app import app as blend_app
 from interface.api.event_scanner.app import app as event_scanner_app
+from interface.api.playlist_editor.app import app as playlist_editor_app
 from interface.api.playlist_manager.app import app as playlist_manager_app
+from interface.api.smart_playlists.app import app as smart_playlists_app
+from interface.api.spotify_auth.app import (
+    app as spotify_auth_app,
+    callback_router,
+)
 
 app = FastAPI(title="TasteBud")
 app.mount("/event-scanner-api", event_scanner_app)
 app.mount("/playlist-manager-api", playlist_manager_app)
 app.mount("/blend-api", blend_app)
+app.mount("/smart-playlists-api", smart_playlists_app)
+app.mount("/playlist-editor-api", playlist_editor_app)
+app.mount("/spotify-auth-api", spotify_auth_app)
+# Before NiceGUI's pages, so Spotify's redirect reaches the JSON route
+app.include_router(callback_router)
 
 
 @ui.page("/")
