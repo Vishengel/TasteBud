@@ -14,6 +14,8 @@ from interface.ui.layout import NiceGUIPage, page_header
 logger = logging.getLogger(__name__)
 
 SPOTIFY_PLAYLIST_URL: str = "https://open.spotify.com/playlist/{playlist_id}"
+
+
 def _get_source_key(source: TrackSource) -> str:
     return f"{source.kind}:{source.playlist_id or source.period or ''}"
 
