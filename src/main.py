@@ -9,6 +9,7 @@ import interface.playlist_manager_main
 import interface.blend_main
 import interface.smart_playlists_main
 import interface.playlist_editor_main
+import interface.tracklist_import_main
 import interface.background_jobs
 import interface.login_main  # noqa: F401
 

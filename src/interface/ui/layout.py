@@ -11,6 +11,7 @@ NAV_LINKS = [
     ("/playlist-manager", "Playlists"),
     ("/smart-playlists", "Smart playlists"),
     ("/playlist-editor", "Editor"),
+    ("/tracklist", "Tracklist"),
     ("/blend", "Blend"),
     ("/login", "Connect"),
 ]
