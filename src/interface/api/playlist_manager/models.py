@@ -17,6 +17,7 @@ class GetPlaylistsResponse(BaseModel):
 
 class CombinePlaylistsRequest(BaseModel):
     playlist_ids: list[str]
+    combined_playlist_name: str | None = None  # The playlist manager picks a dated name without one
 
 
 class CombinePlaylistsResponse(BaseModel):
