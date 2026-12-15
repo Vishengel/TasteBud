@@ -151,13 +151,17 @@ class TracklistImportPage(NiceGUIPage):
                     ui.spinner("audio", size="sm").bind_visibility_from(self, "busy")
                     ui.label().bind_text_from(self, "summary_text").classes("tb-hint")
 
-            match_table = ui.table(
-                columns=MATCH_COLUMNS,
-                rows=[],
-                row_key="position",
-                selection="multiple",
-                pagination=100,
-            ).props("wrap-cells").classes("tb-table w-full")
+            match_table = (
+                ui.table(
+                    columns=MATCH_COLUMNS,
+                    rows=[],
+                    row_key="position",
+                    selection="multiple",
+                    pagination=100,
+                )
+                .props("wrap-cells")
+                .classes("tb-table w-full")
+            )
             match_table.add_slot("no-data", '<div class="tb-hint q-pa-md">Found tracks show up here.</div>')
             self.match_table = match_table
             self.missing_column = ui.column().classes("gap-1")
