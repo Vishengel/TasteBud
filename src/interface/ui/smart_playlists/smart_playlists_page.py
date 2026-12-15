@@ -3,48 +3,23 @@ import logging
 from nicegui import run, ui
 
 from application.music_provider import PROVIDER_REQUEST_ERRORS, MusicProvider, make_music_provider
+from application.smart_playlists.source_options import get_source_options
 from application.smart_playlists.sync import sync_smart_playlist
 from application.storage import make_play_repository, make_smart_playlist_repository
 from domain.exceptions import AccountNotConnectedError
-from domain.playlists.models import Playlist, TopTracksPeriod
-from domain.smart_playlists.models import SmartPlaylist, SmartPlaylistRules, SourceKind, TrackSource
+from domain.playlists.models import Playlist
+from domain.smart_playlists.models import SmartPlaylist, SmartPlaylistRules, TrackSource
 from interface.ui.layout import NiceGUIPage, page_header
 
 logger = logging.getLogger(__name__)
 
 SPOTIFY_PLAYLIST_URL: str = "https://open.spotify.com/playlist/{playlist_id}"
-TOP_TRACKS_LABELS: dict[TopTracksPeriod, str] = {
-    TopTracksPeriod.SHORT: "Top tracks, last 4 weeks",
-    TopTracksPeriod.MEDIUM: "Top tracks, last 6 months",
-    TopTracksPeriod.LONG: "Top tracks, last year",
-}
-
-
 def _get_source_key(source: TrackSource) -> str:
     return f"{source.kind}:{source.playlist_id or source.period or ''}"
 
 
-HISTORY_SOURCES: list[TrackSource] = [
-    TrackSource(kind=SourceKind.FORGOTTEN_FAVOURITES, label="Forgotten favourites: loved a year ago, not lately"),
-    TrackSource(kind=SourceKind.NEW_DISCOVERIES, label="New discoveries: first played this month"),
-]
-
-
 def _build_source_options(playlists: list[Playlist], has_listening_history: bool) -> dict[str, TrackSource]:
-    sources = [
-        TrackSource(kind=SourceKind.SAVED_TRACKS, label="Liked Songs"),
-        *(HISTORY_SOURCES if has_listening_history else []),
-        *[
-            TrackSource(kind=SourceKind.TOP_TRACKS, label=label, period=period)
-            for period, label in TOP_TRACKS_LABELS.items()
-        ],
-        # TasteBud's own playlists are left out, so a smart playlist can't feed on itself
-        *[
-            TrackSource(kind=SourceKind.PLAYLIST, label=playlist.name, playlist_id=playlist.id)
-            for playlist in playlists
-            if not playlist.generated_by_tastebud
-        ],
-    ]
+    sources = get_source_options(playlists, has_listening_history=has_listening_history)
     return {_get_source_key(source): source for source in sources}
 
 

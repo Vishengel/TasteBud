@@ -75,6 +75,13 @@ class LastFMRelevancyScore(RelevancyScore):
     def artists_loaded(self) -> bool:
         return self.username is not None and self._loaded_for == (self.username, self.period)
 
+    async def load_top_artists(self) -> None:
+        """Load the top artists of the current username and period, unless they are loaded already."""
+        if not self.username or self.artists_loaded:
+            return
+        await self._load_lastfm_top_artists(self.username, self.period)
+
+    # ToDo: remove set_period and the task machinery below with the NiceGUI pages; the JSON API uses load_top_artists
     def set_period(self, period: LastFMPeriodOption) -> None:
         self.period = period
         self.prepare_top_artists()
