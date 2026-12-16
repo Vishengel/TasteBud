@@ -1,5 +1,13 @@
 import { createBrowserRouter, Navigate } from "react-router";
+import { BlendPage } from "../pages/BlendPage";
+import { ConnectPage } from "../pages/ConnectPage";
+import { ConnectSuccessPage } from "../pages/ConnectSuccessPage";
+import { GigsPage } from "../pages/GigsPage";
 import { PlaceholderPage } from "../pages/PlaceholderPage";
+import { PlaylistEditorPage } from "../pages/PlaylistEditorPage";
+import { PlaylistsPage } from "../pages/PlaylistsPage";
+import { SmartPlaylistsPage } from "../pages/SmartPlaylistsPage";
+import { TracklistPage } from "../pages/TracklistPage";
 import { AppShell } from "./AppShell";
 
 /** Same paths as the NiceGUI app, so bookmarks keep working. */
@@ -8,14 +16,14 @@ export const router = createBrowserRouter([
     element: <AppShell />,
     children: [
       { index: true, element: <Navigate to="/event-scanner" replace /> },
-      { path: "event-scanner", element: <PlaceholderPage title="Gigs" description="Concerts near you, ranked by what you listen to." /> },
-      { path: "playlist-manager", element: <PlaceholderPage title="Playlists" description="Combine your Spotify playlists." /> },
-      { path: "smart-playlists", element: <PlaceholderPage title="Smart playlists" description="Playlists that keep themselves up to date." /> },
-      { path: "playlist-editor", element: <PlaceholderPage title="Edit playlist" description="Reorder, move and remove tracks in bulk." /> },
-      { path: "tracklist", element: <PlaceholderPage title="Tracklist" description="Turn a pasted tracklist into a Spotify playlist." /> },
-      { path: "blend", element: <PlaceholderPage title="Blend" description="One playlist from you and your friends." /> },
-      { path: "login", element: <PlaceholderPage title="Connect Spotify" description="Link your Spotify account to TasteBud." /> },
-      { path: "login/success", element: <PlaceholderPage title="Connected" description="Your Spotify account is linked." /> },
+      { path: "event-scanner", element: <GigsPage /> },
+      { path: "playlist-manager", element: <PlaylistsPage /> },
+      { path: "smart-playlists", element: <SmartPlaylistsPage /> },
+      { path: "playlist-editor", element: <PlaylistEditorPage /> },
+      { path: "tracklist", element: <TracklistPage /> },
+      { path: "blend", element: <BlendPage /> },
+      { path: "login", element: <ConnectPage /> },
+      { path: "login/success", element: <ConnectSuccessPage /> },
       { path: "*", element: <PlaceholderPage title="Page not found" description="Pick a section from the bar below." /> },
     ],
   },
