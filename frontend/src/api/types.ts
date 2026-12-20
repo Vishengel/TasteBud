@@ -48,6 +48,7 @@ export type Track = {
   isrc?: string | null;
   duration_ms?: number | null;
 };
+export type TracklistMatches = { matches: { line: string; track: Track | null }[]; unparsed_lines: string[] };
 export type EditResponse = { tracks: Track[]; n_changed_tracks: number };
 export type SortKey = "name" | "artist" | "album" | "duration";
 
