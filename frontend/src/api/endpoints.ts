@@ -15,6 +15,7 @@ import type {
   SortKey,
   Track,
   TrackSource,
+  TracklistMatches,
 } from "./types";
 
 const enc = encodeURIComponent;
@@ -98,6 +99,14 @@ export const smartPlaylists = {
     api.put<SmartPlaylist>(smartPath(userId, `/${id}`), draft),
   remove: (userId: string, id: number) => api.delete<string>(smartPath(userId, `/${id}`)),
   sync: (userId: string, id: number) => api.post<SmartPlaylist>(smartPath(userId, `/${id}/sync`)),
+};
+
+const tracklistPath = (userId: string, action: string) => `/tracklist-import-api/api/v1/tracklists/${enc(userId)}/${action}`;
+
+export const tracklists = {
+  match: (userId: string, text: string) => api.post<TracklistMatches>(tracklistPath(userId, "match"), { text }),
+  createPlaylist: (userId: string, name: string, tracks: Track[]) =>
+    api.post<{ playlist: Playlist }>(tracklistPath(userId, "playlist"), { name, tracks }).then((r) => r.playlist),
 };
 
 export const blend = {
