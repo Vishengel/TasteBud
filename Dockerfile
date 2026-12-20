@@ -1,3 +1,14 @@
+# The build is plain HTML, CSS and JS, so it runs on the build machine's own platform instead of under arm64 emulation
+FROM --platform=$BUILDPLATFORM node:22-slim AS frontend
+
+WORKDIR /frontend
+
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+
+COPY frontend/ ./
+RUN npm run build
+
 FROM python:3.12-slim AS builder
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -30,6 +41,8 @@ RUN useradd --create-home --uid 10001 appuser
 COPY --from=builder /opt/venv /opt/venv
 COPY --from=builder /app/base_config.py /app/base_config.py
 COPY --from=builder /app/src /app/src
+# interface/frontend.py serves this folder
+COPY --from=frontend /frontend/dist /app/frontend/dist
 
 # Volumes mount over these; a new named volume takes over their owner, so the app can write its caches and tokens
 RUN mkdir -p /app/cache /app/data && chown -R appuser:appuser /app
