@@ -1,7 +1,9 @@
 import asyncio
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager, suppress
 
-from nicegui import app, background_tasks, run
+from fastapi import FastAPI
 
 from application.listening_history.lastfm_sync import sync_due_lastfm_accounts
 from application.music_provider import make_music_provider
@@ -30,13 +32,20 @@ def _run_due_jobs() -> None:
 
 async def _run_jobs_forever() -> None:
     while True:
-        await run.io_bound(_run_due_jobs)
+        try:
+            await asyncio.to_thread(_run_due_jobs)
+        except Exception:
+            # One failed round must not stop the next ones
+            logger.exception("Background jobs failed; trying again in %s seconds", CHECK_INTERVAL_SECONDS)
         await asyncio.sleep(CHECK_INTERVAL_SECONDS)
 
 
-def start_background_jobs() -> None:
+@asynccontextmanager
+async def run_background_jobs(_app: FastAPI) -> AsyncIterator[None]:
+    """FastAPI lifespan: the jobs run while the server runs and stop with it."""
     logger.info("Starting background jobs, checking every %s seconds", CHECK_INTERVAL_SECONDS)
-    background_tasks.create(_run_jobs_forever(), name="background_jobs")
-
-
-app.on_startup(start_background_jobs)
+    task = asyncio.create_task(_run_jobs_forever(), name="background_jobs")
+    yield
+    task.cancel()
+    with suppress(asyncio.CancelledError):
+        await task
