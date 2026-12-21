@@ -19,7 +19,7 @@ export function ConnectSuccessPage() {
     return (
       <>
         <Header title="Connect Spotify" />
-        <Notice title="Nothing to confirm" action={<Link to="/login" className="font-semibold text-accent">Connect Spotify</Link>}>
+        <Notice title="Nothing to confirm" action={<Link to="/login" className="inline-flex min-h-11 items-center font-semibold text-accent">Connect Spotify</Link>}>
           This page opens after Spotify approves the connection.
         </Notice>
       </>
@@ -35,8 +35,8 @@ export function ConnectSuccessPage() {
           Tell whoever makes the blend your Spotify user ID, <span className="font-semibold text-text">{userId}</span>, then they can add you.
         </p>
         <div className="flex flex-wrap gap-x-6 gap-y-2">
-          <Link to="/blend" className="font-semibold text-accent">Make a blend</Link>
-          <Link to="/playlist-manager" className="font-semibold text-accent">See your playlists</Link>
+          <Link to="/blend" className="inline-flex min-h-11 items-center font-semibold text-accent">Make a blend</Link>
+          <Link to="/playlist-manager" className="inline-flex min-h-11 items-center font-semibold text-accent">See your playlists</Link>
         </div>
       </div>
     </>

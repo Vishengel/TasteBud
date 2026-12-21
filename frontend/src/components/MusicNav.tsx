@@ -16,7 +16,7 @@ export function MusicNav() {
           <li key={link.to}>
             <NavLink to={link.to}
               className={({ isActive }) =>
-                `flex h-9 items-center rounded-full px-4 text-secondary font-semibold no-underline ${
+                `flex h-11 items-center rounded-full px-4 text-secondary font-semibold no-underline ${
                   isActive ? "bg-text text-ground" : "bg-ground/35 text-text"
                 }`}>
               {link.label}

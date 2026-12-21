@@ -6,7 +6,7 @@ export function UserLine({ userId }: { userId: string }) {
     <span>
       As <span className="font-semibold text-text">{userId}</span>
       {" · "}
-      <button type="button" onClick={() => setUserId("")} className="font-semibold text-accent underline-offset-2 hover:underline">
+      <button type="button" onClick={() => setUserId("")} className="inline-flex min-h-11 items-center font-semibold text-accent underline-offset-2 hover:underline">
         Switch
       </button>
     </span>
