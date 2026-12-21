@@ -72,7 +72,7 @@ function TracklistImport({ userId }: { userId: string }) {
         <div className="flex flex-col gap-1.5">
           <label htmlFor="tracklist" className="text-secondary font-semibold text-text-muted">Tracklist</label>
           <textarea id="tracklist" rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder={PLACEHOLDER}
-            className="field rounded-row bg-raised px-4 py-3 text-body text-text placeholder:text-text-muted/70" />
+            className="field rounded-row bg-raised px-4 py-3 text-body text-text placeholder:text-text-muted" />
           <p className="m-0 text-secondary text-text-muted">One "artist - title" per line. Numbers and timestamps are fine.</p>
         </div>
         <Button type="submit" disabled={!text.trim() || search.status === "busy"}>
