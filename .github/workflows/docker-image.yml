@@ -19,8 +19,40 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run pytest
 
+  # Type errors and a broken build fail here, before the slower multi-platform image build
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"  # Same as the Dockerfile's frontend stage
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+
+  # Pull requests build the image too, without pushing, so a broken Dockerfile shows up before master
+  build-only:
+    needs: [check, frontend]
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64  # arm64 under emulation is slow, and master builds it anyway
+          push: false
+          cache-from: type=gha
+
   build-and-push:
-    needs: check
+    needs: [check, frontend]
     # Only master is deployed
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest

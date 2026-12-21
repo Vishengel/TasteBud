@@ -13,3 +13,6 @@ resources
 scripts
 *.log
 .env
+frontend/node_modules
+frontend/dist
+frontend/*.tsbuildinfo
