@@ -44,7 +44,7 @@ export function Header({ title, subtitle, art, back, actions, children }: {
         <span className="min-w-0 flex-1 truncate text-title-compact font-[750]">{title}</span>
         {actions}
       </div>
-      <header ref={ref} className="rounded-b-sheet bg-sleeve px-5 pt-3.5 pb-5">
+      <header ref={ref} className="rounded-b-sheet bg-sleeve px-5 pt-3.5 pb-5 [&_.field-label]:text-[#D3E2D9]">
         <div className="-mx-2.5 flex h-11 items-center justify-between">{backButton}</div>
         <div className="mt-2 flex items-end gap-4">
           {art}

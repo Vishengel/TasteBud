@@ -34,9 +34,9 @@ export function TextField({ label, hint, ...props }: InputHTMLAttributes<HTMLInp
   const id = useId();
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-secondary font-semibold text-text-muted">{label}</label>
+      <label htmlFor={id} className="field-label text-secondary font-semibold text-text-muted">{label}</label>
       <input id={id}
-        className="field h-12 rounded-row bg-raised px-4 text-body text-text placeholder:text-text-muted/70"
+        className="field h-12 rounded-row bg-raised px-4 text-body text-text placeholder:text-text-muted"
         {...props} />
       {hint && <p className="m-0 text-secondary text-text-muted">{hint}</p>}
     </div>
@@ -83,7 +83,7 @@ export function Select<T extends string>({ label, value, options, onChange, plac
   return (
     <div className="flex flex-col gap-1.5">
       <BaseSelect.Root items={options} value={value} onValueChange={(v) => onChange(v as T | null)}>
-        <BaseSelect.Label className="text-secondary font-semibold text-text-muted">{label}</BaseSelect.Label>
+        <BaseSelect.Label className="field-label text-secondary font-semibold text-text-muted">{label}</BaseSelect.Label>
         <BaseSelect.Trigger
           className="field flex h-12 items-center justify-between gap-2 rounded-row bg-raised px-4 text-left text-body text-text">
           <BaseSelect.Value placeholder={placeholder} className="truncate data-[placeholder]:text-text-muted" />
@@ -123,7 +123,7 @@ export function Slider({ label, value, min, max, step, onChange, format }: {
     <BaseSlider.Root value={value} min={min} max={max} step={step} onValueChange={(v) => onChange(v as number)}
       className="flex flex-col gap-3">
       <div className="flex justify-between">
-        <BaseSlider.Label className="text-secondary font-semibold text-text-muted">{label}</BaseSlider.Label>
+        <BaseSlider.Label className="field-label text-secondary font-semibold text-text-muted">{label}</BaseSlider.Label>
         <span className="text-secondary font-semibold">{format(value)}</span>
       </div>
       <BaseSlider.Control className="flex h-11 items-center">
